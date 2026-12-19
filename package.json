@@ -1,0 +1,2 @@
+{ "name": "mediguard-research-lab", "private": true, "type": "module", "workspaces": ["apps/*"],
+  "scripts": { "test": "npm test -w apps/api", "typecheck": "npm run typecheck --workspaces", "build": "npm run build -w apps/web" } }

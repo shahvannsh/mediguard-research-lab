@@ -1,0 +1,18 @@
+name = "mediguard-api"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+# Set SUPABASE_URL and DATABASE_URL with `wrangler secret put`.
+
+# Approximate, per Cloudflare location. Not a billing-grade quota.
+[[ratelimits]]
+name = "API_LIMIT"
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 60
+period = 60
+
+# Private bucket: do not enable public access.
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "mediguard-files-dev"

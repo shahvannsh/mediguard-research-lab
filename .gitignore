@@ -1,0 +1,12 @@
+private/
+.env
+.env.*
+!config/.env.example
+*.xlsx
+*.docx
+__pycache__/
+.venv/
+node_modules/
+.wrangler/
+.dev.vars
+apps/web/dist/

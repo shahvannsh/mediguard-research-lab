@@ -1,0 +1,31 @@
+import { readFileSync, readdirSync } from "node:fs";
+import postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { withUserFrom } from "../src/db";
+
+const url = process.env.TEST_DATABASE_URL; // an EMPTY, disposable database
+const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222";
+
+describe.skipIf(!url)("real PostgreSQL adapter", () => {
+  let sql: postgres.Sql;
+  beforeAll(async () => {
+    sql = postgres(url!, { max: 1, prepare: false });
+    const dir = new URL("../../../db/migrations/", import.meta.url);
+    for (const f of readdirSync(dir).sort()) await sql.unsafe(readFileSync(new URL(f, dir), "utf8"));
+  });
+  afterAll(() => sql?.end());
+
+  test("isolates users and leaves no identity on the connection", async () => {
+    const as = withUserFrom(sql);
+    await as(A, (q) => q("insert into projects (owner_id,title) values ($1,'a')", [A]));
+    expect((await as(A, (q) => q("select * from projects"))).rows).toHaveLength(1);
+    expect((await as(B, (q) => q("select * from projects"))).rows).toEqual([]);
+    // jsonb must arrive as an object, not a double-encoded string
+    const { rows: [p] } = await as(A, (q) => q("select id from projects"));
+    await as(A, (q) => q("insert into papers (project_id,owner_id,doi,record) values ($1,$2,'d',$3::text::jsonb)", [p.id, A, JSON.stringify({ n: 1 })]));
+    expect((await as(A, (q) => q("select record from papers"))).rows[0].record).toEqual({ n: 1 });
+    const [r] = await sql`select current_user = session_user as reset, current_setting('app.user_id', true) as uid`;
+    expect(r.reset).toBe(true);
+    expect(r.uid || "").toBe("");
+  });
+});
