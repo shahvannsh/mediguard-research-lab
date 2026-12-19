@@ -12,15 +12,15 @@ import { fileRoutes, objectKey, MAX_FILE, type Store, type Engine } from "./file
 export type Query = (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>;
 /** Runs fn in one transaction, as role app_user, scoped to userId. */
 export type WithUser = <T>(userId: string, fn: (q: Query) => Promise<T>) => Promise<T>;
-export type Deps = { key: JWTVerifyGetKey; issuer: string; withUser: WithUser; store: Store; engine?: Engine; deleteUser?: DeleteUser; search?: SearchConfig; allow: (userId: string) => Promise<boolean> };
+export type Deps = { key: JWTVerifyGetKey; issuer: string; withUser: WithUser; store: Store; engine?: Engine; scan?: (body: ReadableStream) => Promise<Response>; deleteUser?: DeleteUser; search?: SearchConfig; allow: (userId: string) => Promise<boolean> };
 
 const uuid = z.string().uuid();
 const newProject = z.object({ title: z.string().trim().min(1).max(200) }).strict();
 
-export function createApp({ key, issuer, withUser, allow, store, engine, search: searchConfig = {}, deleteUser }: Deps) {
+export function createApp({ key, issuer, withUser, allow, store, engine, search: searchConfig = {}, deleteUser, scan }: Deps) {
   const app = new Hono<{ Variables: { userId: string } }>();
 
-  app.on(["GET", "POST", "PUT", "PATCH", "DELETE"], ["/projects", "/projects/*", "/search", "/account", "/account/*"], async (c, next) => {
+  app.on(["GET", "POST", "PUT", "PATCH", "DELETE"], ["/projects", "/projects/*", "/search", "/scan", "/account", "/account/*"], async (c, next) => {
     const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
     if (!token) return c.json({ error: "unauthorized" }, 401);
     try {
@@ -36,13 +36,22 @@ export function createApp({ key, issuer, withUser, allow, store, engine, search:
     await next();
   });
 
-  const small = bodyLimit({ maxSize: 16 * 1024 }), large = bodyLimit({ maxSize: MAX_FILE });
-  app.use("*", (c, next) => /\/manuscript$/.test(c.req.path) ? next() : (/^\/projects\/[^/]+\/files$/.test(c.req.path) ? large : small)(c, next));
+  const small = bodyLimit({ maxSize: 16 * 1024 }), photo = bodyLimit({ maxSize: 8 * 1024 * 1024 }), large = bodyLimit({ maxSize: MAX_FILE });
+  app.use("*", (c, next) => /\/manuscript$/.test(c.req.path) ? next() : c.req.path === "/scan" ? photo(c, next) : (/^\/projects\/[^/]+\/files$/.test(c.req.path) ? large : small)(c, next));
   fileRoutes(app, withUser, store, engine);
   paperRoutes(app, withUser, searchConfig);
   experimentRoutes(app, withUser);
   manuscriptRoutes(app, withUser);
   accountRoutes(app, withUser, store, deleteUser);
+
+  app.post("/scan", async (c) => {
+    // Scans are CPU-heavy, so they have their own rate-limit key.
+    if (!(await allow(`scan:${c.get("userId")}`))) return c.json({ error: "too many requests" }, 429);
+    if (!scan || !c.req.raw.body) return c.json({ error: "photo scanning is not configured" }, 503);
+    const r = await scan(c.req.raw.body).catch(() => null);
+    if (!r || (!r.ok && r.status !== 422)) return c.json({ error: "photo scanning is unavailable" }, 502);
+    return c.json(await r.json() as object, r.ok ? 200 : 422);
+  });
 
   app.get("/search", async (c) => {
     const q = z.string().trim().min(3).max(300).safeParse(c.req.query("q"));

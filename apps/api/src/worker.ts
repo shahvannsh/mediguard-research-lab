@@ -16,6 +16,8 @@ export default {
     const sql = postgres(env.DATABASE_URL, { max: 1, prepare: false });
     try {
       return await createApp({ key: jwks, issuer, store: env.FILES,
+        scan: env.ENGINE_URL && env.ENGINE_SECRET ? (body) =>
+          fetch(`${env.ENGINE_URL}/scan`, { method: "POST", body, headers: { "x-engine-secret": env.ENGINE_SECRET! }, signal: AbortSignal.timeout(60_000) }) : undefined,
         deleteUser: env.SUPABASE_SECRET_KEY ? async (id) => {
           const r = await fetch(`${issuer}/admin/users/${id}`, { method: "DELETE", headers: { apikey: env.SUPABASE_SECRET_KEY! } });
           return r.ok || r.status === 404;

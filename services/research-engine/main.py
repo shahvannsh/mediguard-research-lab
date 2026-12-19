@@ -38,3 +38,64 @@ async def run(request: Request, kind: str, label: str = "", x_engine_secret: str
         raise HTTPException(422, str(e))
     except Exception:
         raise HTTPException(422, "the file could not be read")
+
+# ---- photo scan: images are processed in memory and never written to disk ----
+import io
+from datetime import date as _date
+from PIL import Image
+import alerts as _alerts
+import extract as _extract
+from scan import assess
+
+Image.MAX_IMAGE_PIXELS = 40_000_000
+MAX_IMAGE = 8 * 1024 * 1024
+_ocr = None
+
+def _read_image(data: bytes):
+    import numpy as np, zxingcpp
+    global _ocr
+    img = Image.open(io.BytesIO(data))
+    if img.format not in ("JPEG", "PNG", "WEBP"):
+        raise ValueError("use a JPEG, PNG or WebP photo")
+    img.load()
+    img = img.convert("RGB")
+    size = img.size
+    if max(size) < 1200:  # small photos read badly; enlarging helps a little
+        img = img.resize((img.width * 2, img.height * 2), Image.LANCZOS)
+    img.thumbnail((2000, 2000))
+    codes = [b.text for b in zxingcpp.read_barcodes(img) if b.text]
+    if _ocr is None:
+        from rapidocr import RapidOCR
+        _ocr = RapidOCR()
+    text = "\n".join(_ocr(np.array(img)).txts or [])
+    return codes, text, size
+
+@app.post("/scan")
+async def scan(request: Request, x_engine_secret: str = Header("")):
+    secret = os.environ.get("ENGINE_SECRET", "")
+    if not secret or not hmac.compare_digest(x_engine_secret.encode(), secret.encode()):
+        raise HTTPException(401)
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_IMAGE:
+            raise HTTPException(413)
+    try:
+        codes, text, size = await run_in_threadpool(_read_image, bytes(data))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except Exception:
+        raise HTTPException(422, "the photo could not be read")
+    fields = _extract.extract(text)
+    result = assess(codes[0] if codes else None, fields["batch"], fields["expiry"], _date.today())
+    found, hit = _alerts.check(_alerts.load(), fields["batch"], text)
+    result["findings"] += found
+    if hit:
+        result["verdict"] = "warning_signs"
+    if max(size) < 800:
+        result["findings"].insert(0, {"level": "info", "text": f"The photo is small ({size[0]}x{size[1]} pixels). Take a close, sharp photo of the batch and expiry print, ideally 1000 pixels or wider."})
+    if not fields["batch"] and not codes and not hit:
+        result["verdict"] = "could_not_check"
+        result["findings"].append({"level": "info", "text": "No batch number, expiry date or QR code could be read, so there was nothing to check. Photograph the printed batch and expiry (often on the flap of the box or the foil edge)."})
+    return {"imageSize": size, "codes": codes[:3], "read": {"batch": fields["batch"], "expiry": fields["expiry"] and fields["expiry"].isoformat()},
+            "ocrText": text[:1500], "result": result}

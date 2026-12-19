@@ -30,7 +30,7 @@ beforeAll(async () => {
     new SignJWT().setProtectedHeader({ alg: "ES256" }).setSubject(sub).setIssuer(issuer)
       .setAudience("authenticated").setExpirationTime(exp).sign(key);
   [a, b, expired, forged] = await Promise.all([sign(A), sign(B), sign(A, keys.privateKey, "-1m"), sign(A, other.privateKey)]);
-  app = createApp({ key: async () => keys.publicKey, issuer, withUser, deleteUser: async (id) => { deleted.push(id); return true; }, search: { fetcher: (async (u: string) => u.includes("crossref") && u.includes("fixture")
+  app = createApp({ key: async () => keys.publicKey, issuer, withUser, scan: async (b) => { await new Response(b).arrayBuffer(); return Response.json({ stub: true }); }, deleteUser: async (id) => { deleted.push(id); return true; }, search: { fetcher: (async (u: string) => u.includes("crossref") && u.includes("fixture")
     ? Response.json({ message: { title: ["Synthetic fixture"], DOI: "10.0000/fixture" } })
     : new Response("", { status: 404 })) as unknown as typeof fetch }, allow: async () => !limited, store: {
     put: async (k, d) => objects.set(k, d), delete: async (k) => objects.delete(k),
@@ -42,7 +42,7 @@ const call = (path: string, token?: string, method = "GET", body?: unknown) =>
     body: body ? JSON.stringify(body) : undefined });
 
 test("rejects missing, expired and forged tokens", async () => {
-  for (const path of ["/projects", "/search?q=test", "/account/export"])
+  for (const path of ["/projects", "/search?q=test", "/account/export", "/scan"])
     for (const t of [undefined, expired, forged, "junk"]) expect((await call(path, t)).status).toBe(401);
 });
 
@@ -158,4 +158,10 @@ test("manuscripts are private and never invent citations", async () => {
   expect((await call(path, b)).status).toBe(404);
   expect((await call(path, b, "PUT", { version: 2, sections: doc })).status).toBe(404);
   expect((await call(`${path}/export`, b)).status).toBe(404);
+});
+
+test("scan requires sign-in, accepts a photo body and rejects oversized ones", async () => {
+  const post = (body: BodyInit) => app.request("/scan", { method: "POST", headers: { authorization: `Bearer ${a}` }, body });
+  expect(await (await post(new Uint8Array(1000))).json()).toEqual({ stub: true });
+  expect((await post(new Uint8Array(8 * 1024 * 1024 + 1))).status).toBe(413);
 });

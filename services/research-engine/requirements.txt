@@ -4,3 +4,7 @@ pytest
 fastapi
 uvicorn
 httpx
+rapidocr
+onnxruntime
+zxing-cpp
+pillow

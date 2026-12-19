@@ -18,3 +18,5 @@
   - Run: npm ci; npm run typecheck; npm test
 - [ ] Phases 2-7
 Run: pip install -r services/research-engine/requirements.txt; pytest services/research-engine
+- [ ] Consumer app (started): scan.py rules + /scan photo endpoint (zxing-cpp QR/barcode, RapidOCR text, batch/expiry extraction), API route, scan screen. Tested only on SYNTHETIC label images, never on real packs or phone photos; screen untested in a browser; no manufacturer/regulator lookup (none found); no image-based fake detection (no dataset). Needs medical/regulatory wording review before public release.
+- [ ] CDSCO alert lookup (alerts.py): matches batch + product word against data/alerts.jsonl. The data file is EMPTY: loading reviewed rows from official monthly PDFs is not done (PDF layout is unreliable to parse). Tested with synthetic records only. Covers sampled bad batches only; no match proves nothing. Small photos now get a clear message.

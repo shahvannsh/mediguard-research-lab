@@ -2,6 +2,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import { StrictMode, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Projects } from "./Projects";
+import { Scan } from "./Scan";
 import { Account } from "./Account";
 import { Search } from "./Search";
 import "./style.css";
@@ -64,7 +65,7 @@ function App() {
       </header>
       <main>
         {!supabase ? <p role="alert" className="mt-8">Sign-in is not configured. Add your Supabase URL and publishable key to apps/web/.env.local, then restart.</p>
-          : session && mode !== "newpass" ? <div key={session.user.id}><Projects token={session.access_token} /><Search token={session.access_token} />
+          : session && mode !== "newpass" ? <div key={session.user.id}><Scan token={session.access_token} /><Projects token={session.access_token} /><Search token={session.access_token} />
               <Account token={session.access_token} onDeleted={() => supabase.auth.signOut({ scope: "local" })} /></div>
           : <Auth mode={mode} setMode={setMode} done={() => setMode("in")} />}
       </main>
