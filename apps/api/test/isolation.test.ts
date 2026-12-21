@@ -4,11 +4,11 @@ import { SignJWT, generateKeyPair } from "jose";
 import { beforeAll, expect, test } from "vitest";
 import { createApp, type WithUser } from "../src/app";
 
-const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222";
+const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222", C = "33333333-3333-4333-8333-333333333333";
 const issuer = "https://test.invalid/auth/v1";
 const deleted: string[] = [];
 const objects = new Map<string, Uint8Array>();
-let limited = false, audit: () => Promise<any[]>, app: ReturnType<typeof createApp>, withUser: WithUser, a: string, b: string, expired: string, forged: string;
+let tokenC = "", limited = false, audit: () => Promise<any[]>, app: ReturnType<typeof createApp>, withUser: WithUser, a: string, b: string, expired: string, forged: string;
 
 beforeAll(async () => {
   const db = new PGlite();
@@ -25,12 +25,15 @@ beforeAll(async () => {
   await db.exec(readFileSync(new URL("../../../db/migrations/006_experiments.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../../../db/migrations/007_manuscripts.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../../../db/migrations/008_manuscript_version.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../../../db/migrations/009_quotas.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../../../db/migrations/010_usage.sql", import.meta.url), "utf8"));
   const keys = await generateKeyPair("ES256"), other = await generateKeyPair("ES256");
   const sign = (sub: string, key = keys.privateKey, exp = "5m") =>
     new SignJWT().setProtectedHeader({ alg: "ES256" }).setSubject(sub).setIssuer(issuer)
       .setAudience("authenticated").setExpirationTime(exp).sign(key);
   [a, b, expired, forged] = await Promise.all([sign(A), sign(B), sign(A, keys.privateKey, "-1m"), sign(A, other.privateKey)]);
-  app = createApp({ key: async () => keys.publicKey, issuer, withUser, scan: async (b) => { await new Response(b).arrayBuffer(); return Response.json({ stub: true }); }, deleteUser: async (id) => { deleted.push(id); return true; }, search: { fetcher: (async (u: string) => u.includes("crossref") && u.includes("fixture")
+  tokenC = await sign(C);
+  app = createApp({ key: async () => keys.publicKey, issuer, withUser, limits: { search: 2, scan: 1 }, alertSummary: async () => Response.json({ records: 3, latestMonth: "2026-01", byAuthority: { CDSCO: 3 } }), scan: async (b) => { await new Response(b).arrayBuffer(); return Response.json({ stub: true }); }, assist: async (t) => Response.json({ echoed: t.length }), deleteUser: async (id) => { deleted.push(id); return true; }, search: { fetcher: (async (u: string) => u.includes("crossref") && u.includes("fixture")
     ? Response.json({ message: { title: ["Synthetic fixture"], DOI: "10.0000/fixture" } })
     : new Response("", { status: 404 })) as unknown as typeof fetch }, allow: async () => !limited, store: {
     put: async (k, d) => objects.set(k, d), delete: async (k) => objects.delete(k),
@@ -42,7 +45,7 @@ const call = (path: string, token?: string, method = "GET", body?: unknown) =>
     body: body ? JSON.stringify(body) : undefined });
 
 test("rejects missing, expired and forged tokens", async () => {
-  for (const path of ["/projects", "/search?q=test", "/account/export", "/scan"])
+  for (const path of ["/projects", "/search?q=test", "/account/export", "/scan", "/assist", "/dashboard"])
     for (const t of [undefined, expired, forged, "junk"]) expect((await call(path, t)).status).toBe(401);
 });
 
@@ -164,4 +167,36 @@ test("scan requires sign-in, accepts a photo body and rejects oversized ones", a
   const post = (body: BodyInit) => app.request("/scan", { method: "POST", headers: { authorization: `Bearer ${a}` }, body });
   expect(await (await post(new Uint8Array(1000))).json()).toEqual({ stub: true });
   expect((await post(new Uint8Array(8 * 1024 * 1024 + 1))).status).toBe(413);
+});
+
+test("assist requires sign-in, forwards JSON and caps its size", async () => {
+  const post = (body: string) => app.request("/assist", { method: "POST", headers: { authorization: `Bearer ${a}` }, body });
+  expect(await (await post("{}")).json()).toEqual({ echoed: 2 });
+  expect((await post("x".repeat(64 * 1024 + 1))).status).toBe(413);
+});
+
+test("quotas hold even for simultaneous requests, and are mapped to 409", async () => {
+  const make = () => call("/projects", tokenC, "POST", { title: "q" });
+  const results = await Promise.all(Array.from({ length: 25 }, make));
+  expect(results.filter((r) => r.status === 201)).toHaveLength(20);
+  expect(results.filter((r) => r.status === 409)).toHaveLength(5);
+  expect((await withUser(C, (q) => q("select count(*)::int as n from projects"))).rows[0].n).toBe(20);
+});
+
+test("daily caps stop search and scan after the limit", async () => {
+  const get = () => call("/search?q=testing", b);
+  expect((await get()).status).not.toBe(429);
+  expect((await get()).status).not.toBe(429);
+  expect((await get()).status).toBe(429);
+  const scan = () => app.request("/scan", { method: "POST", headers: { authorization: `Bearer ${b}` }, body: new Uint8Array(10) });
+  expect((await scan()).status).toBe(200);
+  expect((await scan()).status).toBe(429);
+});
+
+test("dashboard shows only the caller's usage plus alert-data coverage", async () => {
+  const d = await (await call("/dashboard", tokenC)).json() as any;
+  expect(d.usage.scan).toEqual({ used: 0, limit: 1 });
+  expect(d.alerts).toEqual({ records: 3, latestMonth: "2026-01", byAuthority: { CDSCO: 3 } });
+  const own = await (await call("/dashboard", b)).json() as any;
+  expect(own.usage.search.used).toBe(3); // from the daily-cap test above: user B only
 });

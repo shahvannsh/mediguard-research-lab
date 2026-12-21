@@ -28,3 +28,9 @@ def test_mismatch_and_expiry_are_warnings():
 def test_missing_or_unknown_code_is_not_a_warning():
     assert assess(None, None, None, TODAY)["verdict"] == "could_not_check"
     assert assess("https://example.test/x", "AB123", date(2027, 1, 31), TODAY)["verdict"] != "warning_signs"
+
+def test_no_code_means_could_not_check_even_with_in_date_expiry():
+    r = assess(None, "AB123", date(2027, 12, 31), TODAY)
+    assert r["verdict"] == "could_not_check"
+    assert assess(None, "AB123", date(2026, 1, 31), TODAY)["verdict"] == "warning_signs"  # expired still warns
+    assert assess(G, None, None, TODAY)["verdict"] == "could_not_check"  # code read, nothing printed to compare

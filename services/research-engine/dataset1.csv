@@ -1,0 +1,4 @@
+product,batch,manufacturer,kind,month,source,review_flags
+Cefixime Tablets IP (TAXIM-O 200 TABLETS),24460967,,spurious,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Ointment of Heparin Sodium and Benzyl Nicotinate (THROMBOPHOB),I404138,,spurious,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Rosuvas F 10 Tablets Rosuvastatin and Fenofibrate Tablets IP Rosuvastatin and Fenofibrate Tablets,SIF2676A,,spurious,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,more than one entry in the batch column (maybe two strengths): check the PDF

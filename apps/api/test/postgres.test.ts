@@ -24,8 +24,21 @@ describe.skipIf(!url)("real PostgreSQL adapter", () => {
     const { rows: [p] } = await as(A, (q) => q("select id from projects"));
     await as(A, (q) => q("insert into papers (project_id,owner_id,doi,record) values ($1,$2,'d',$3::text::jsonb)", [p.id, A, JSON.stringify({ n: 1 })]));
     expect((await as(A, (q) => q("select record from papers"))).rows[0].record).toEqual({ n: 1 });
+    await as(A, (q) => q("insert into usage (owner_id, kind, n) values ($1,'scan',1)", [A]));
     const [r] = await sql`select current_user = session_user as reset, current_setting('app.user_id', true) as uid`;
     expect(r.reset).toBe(true);
     expect(r.uid || "").toBe("");
+  });
+});
+
+const runtimeUrl = process.env.TEST_RUNTIME_URL; // the limited login from docs/HARDENING.md
+describe.skipIf(!runtimeUrl)("limited runtime login", () => {
+  test("works through app_user but cannot touch tables directly", async () => {
+    const sql = postgres(runtimeUrl!, { max: 1, prepare: false });
+    try {
+      expect((await withUserFrom(sql)(A, (q) => q("select * from projects"))).rows.length).toBeGreaterThan(0);
+      for (const t of ["projects", "audit_log", "usage"]) await expect(sql.unsafe(`select * from ${t}`)).rejects.toThrow(/permission denied/);
+      await expect(sql.unsafe("create table x (a int)")).rejects.toThrow(/permission denied/);
+    } finally { await sql.end(); }
   });
 });

@@ -1,0 +1,56 @@
+product,batch,manufacturer,kind,month,source,review_flags
+Dextrose Injection I.P. 5%w/v (D5),Jan-98,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch looks like a date: the spreadsheet corrupted it; take it from the PDF
+Dexamethasone Sodium Phosphate Injection I.P. (Dexacos),P24L220,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Methylcobalamin Injection,S4H046,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Tranexamic Acid Injection IP 500 mg/5ml,Z24-185,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Oxytocin Injection I.P. 1ml,AOX-2402,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+"Calcium Aspartate, Calcium Orotate, Calcitriol Minerals And Vitamin Tablets",EZF-2107,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Ascorbic Acid Injection I.P. (Vitson-C),P25L269,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Adrenaline Injection IP (Aline Injection 1 ml.),AL-92,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Calcium Gluconate Injection I.P. 10 ml.,MV24B36,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Rabeprazole Sodium (EC) & Domperidone (SR) Capsules (Sesarab-DSR Capsules ),CG23-0372F,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Heparin Injection IP 5000 IU/ml (Flagorin),DP2143,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Adrenaline Bitartrate Injection I.P. 1 ml (Aderson Inj.),P25L262,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Methylcobalamin 1500 mcg (Nuroark),JIN24-041,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+"Calcium Aspartate, Calcium Orotate, Calcitriol, Minerals and Vitamins Tablets",EZF-2067,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+,,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,could not read this row: check the PDF; batch missing or very short
+Gentamicin Injection IP (Gentacos),P24L199,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Docetaxel Anhydrous IP,DXT202412040,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch was split across lines: check it
+Ketoconazole & Zinc Pyrithione Shampoo (Ketocross Shampoo),L25Y2002,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+"Vitamin C Injection IP and Vitamin B12, Folic Acid and Niacinamide Injection (Eldervit B 12)",VHI034047,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+"Vitamin C Injection IP and Vitamin B12, Folic Acid and Niacinamide Injection (Eldervit-12 Injection)",IEW1433B,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Rabeprazole Sodium Injection I.P.,MD23H23,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Clotrimazole Ear Drops,CLT-214A,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Raberpazole (EC) & Domperidone (SR) Capsules (Rabeton-DSR),SC-15114,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Telmisartan Tablets IP 40 mg,ALPT-051,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+"Vitamin C Injection IP and Vitamin B12, Folic Acid and Niacinamide Injection (Eldervit-12 Injection )","B.no:IEW1480C,IEW-1480B",,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch was split across lines: check it; batch was split across lines: check it
+"Vitamin C Injection IP and Vitamin B12, Folic Acid and Niacinamide Injection (Eldervit-12 Injection )","B.no:IEW-1487C,IEW-1487B",,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch was split across lines: check it; batch was split across lines: check it
+3% Sodium Chloride Injection USP,G25B016,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Ondansetron Injection IP (Ondson Inj.),P24L189,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Sitagliptin & Metformin Tablets 50mg + 1000mg (Sitajack-M),T-2672,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Cefotaxime Sodium Injection IP 1g,1172,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Amikacin Sulphate Injection IP (Lamic-500 Injection ),L-24K-31H,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Pantoprazole Sodium for Injection (K Pan-IV Injection),GD24L-27H,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Pantoprazole Gasrro- Resistant and Domperidone Prolonged Release Capsules IP (Prazentasure-DSR Capsules),NC24004,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Diclofenac Sodium Injection IP (ZOR INJ.),P25L265,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Rabeprazole Sodium Injection IP,MD23H12,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Amoxycillin and Potassium Clavulanate Injection IP,ACP-738A,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+"Methycobalamin, Calcitriol, Omega-3 Fatty Acids (EPA & DHA), Folic Acid, Boron, Calcium Carbonate Softgel Capsules (Biofil-Max Softgel Capsules )",HPDJ24170,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Paracetamol Intravenous Infusion (1.0%,E25B026,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Telmisartan Tablets IP 40 mg,TLL-504,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Telmisartan Tablets IP 40 mg,TLL-503,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Telmisartan Tablets IP (Telzasig 20),TEZC25001,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Infusion Set-NV,KT-071,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Calcium & Vitamin D3 Tablets IP (Calciven-500),T-240267,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Pantoprazole Tablets IP 20 mg (Opipan- 20),23G-T1503,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Azithromycin Tablets IP 500 mg.,AYC-2407,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Colestyramine BP,SB43/001M/24,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch was split across lines: check it
+Cholestyramine Resin USP,SB45/001M/24,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch was split across lines: check it
+Colestyramine EP,SB48/001M/24,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch was split across lines: check it
+"0.45 % w/v Sodium Chloride and 5 % w/v Dextrose Injection I.P. (0.45 % DNS), 500 ml",S3BX05,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Sodium Polystyrene Sulfonate EP,SC42/048M/24,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch was split across lines: check it
+Sodium Polystyrene Sulfonate USP,SC25/048M/24,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch was split across lines: check it
+Sodium Polystyrene Sulfonate BP,SC27/048M/24,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,batch was split across lines: check it
+Nitrofurantoin Tablets I.P 100 mg,NFDT1201,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Glipizide & Metformin Tablets I.P,Z24-011,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,
+Cefpodoxime Dispersible Tablets 200 mg (Xpocef 200 DT),XCT24078C,,nsq,2025-06,https://cdsco.gov.in/opencms/opencms/en/Notifications/Alerts/,

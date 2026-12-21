@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { jwtVerify, type JWTVerifyGetKey } from "jose";
 import { z } from "zod";
+import { HTTPException } from "hono/http-exception";
+import { secureHeaders } from "hono/secure-headers";
 import { manuscriptRoutes } from "./manuscript";
 import { experimentRoutes } from "./experiments";
 import { accountRoutes, type DeleteUser } from "./account";
@@ -12,15 +14,27 @@ import { fileRoutes, objectKey, MAX_FILE, type Store, type Engine } from "./file
 export type Query = (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>;
 /** Runs fn in one transaction, as role app_user, scoped to userId. */
 export type WithUser = <T>(userId: string, fn: (q: Query) => Promise<T>) => Promise<T>;
-export type Deps = { key: JWTVerifyGetKey; issuer: string; withUser: WithUser; store: Store; engine?: Engine; scan?: (body: ReadableStream) => Promise<Response>; deleteUser?: DeleteUser; search?: SearchConfig; allow: (userId: string) => Promise<boolean> };
+export type Deps = { key: JWTVerifyGetKey; issuer: string; withUser: WithUser; store: Store; engine?: Engine; scan?: (body: ReadableStream) => Promise<Response>; assist?: (body: string) => Promise<Response>; alertSummary?: () => Promise<Response>; limits?: Partial<Record<"scan" | "assist" | "search", number>>; deleteUser?: DeleteUser; search?: SearchConfig; allow: (userId: string) => Promise<boolean> };
 
 const uuid = z.string().uuid();
 const newProject = z.object({ title: z.string().trim().min(1).max(200) }).strict();
 
-export function createApp({ key, issuer, withUser, allow, store, engine, search: searchConfig = {}, deleteUser, scan }: Deps) {
+export function createApp({ key, issuer, withUser, allow, store, engine, search: searchConfig = {}, deleteUser, scan, assist, limits, alertSummary }: Deps) {
   const app = new Hono<{ Variables: { userId: string } }>();
+  app.use("*", secureHeaders());
+  app.use("*", async (c, next) => { await next(); c.header("cache-control", "no-store"); });
+  app.onError((err, c) => err instanceof HTTPException ? err.getResponse() : err.message.includes("quota_exceeded")
+    ? c.json({ error: "You have reached a limit for your account. Delete something to free space." }, 409)
+    : (console.error(err.message), c.json({ error: "server error" }, 500)));
 
-  app.on(["GET", "POST", "PUT", "PATCH", "DELETE"], ["/projects", "/projects/*", "/search", "/scan", "/account", "/account/*"], async (c, next) => {
+  const LIMITS = { scan: 30, assist: 20, search: 100, ...limits };
+  /** Counts one use in the database and says whether the user is still under today's cap. */
+  const spend = async (userId: string, kind: keyof typeof LIMITS) =>
+    (await withUser(userId, (q) => q(
+      "insert into usage (owner_id, kind, n) values ($1, $2, 1) on conflict (owner_id, day, kind) do update set n = usage.n + 1 returning n",
+      [userId, kind]))).rows[0].n <= LIMITS[kind];
+
+  app.on(["GET", "POST", "PUT", "PATCH", "DELETE"], ["/projects", "/projects/*", "/search", "/scan", "/assist", "/dashboard", "/account", "/account/*"], async (c, next) => {
     const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
     if (!token) return c.json({ error: "unauthorized" }, 401);
     try {
@@ -36,8 +50,8 @@ export function createApp({ key, issuer, withUser, allow, store, engine, search:
     await next();
   });
 
-  const small = bodyLimit({ maxSize: 16 * 1024 }), photo = bodyLimit({ maxSize: 8 * 1024 * 1024 }), large = bodyLimit({ maxSize: MAX_FILE });
-  app.use("*", (c, next) => /\/manuscript$/.test(c.req.path) ? next() : c.req.path === "/scan" ? photo(c, next) : (/^\/projects\/[^/]+\/files$/.test(c.req.path) ? large : small)(c, next));
+  const small = bodyLimit({ maxSize: 16 * 1024 }), photo = bodyLimit({ maxSize: 8 * 1024 * 1024 }), json64 = bodyLimit({ maxSize: 64 * 1024 }), large = bodyLimit({ maxSize: MAX_FILE });
+  app.use("*", (c, next) => /\/manuscript$/.test(c.req.path) ? next() : c.req.path === "/scan" ? photo(c, next) : c.req.path === "/assist" ? json64(c, next) : (/^\/projects\/[^/]+\/files$/.test(c.req.path) ? large : small)(c, next));
   fileRoutes(app, withUser, store, engine);
   paperRoutes(app, withUser, searchConfig);
   experimentRoutes(app, withUser);
@@ -46,16 +60,34 @@ export function createApp({ key, issuer, withUser, allow, store, engine, search:
 
   app.post("/scan", async (c) => {
     // Scans are CPU-heavy, so they have their own rate-limit key.
-    if (!(await allow(`scan:${c.get("userId")}`))) return c.json({ error: "too many requests" }, 429);
+    if (!(await allow(`scan:${c.get("userId")}`)) || !(await spend(c.get("userId"), "scan"))) return c.json({ error: "too many requests" }, 429);
     if (!scan || !c.req.raw.body) return c.json({ error: "photo scanning is not configured" }, 503);
     const r = await scan(c.req.raw.body).catch(() => null);
     if (!r || (!r.ok && r.status !== 422)) return c.json({ error: "photo scanning is unavailable" }, 502);
     return c.json(await r.json() as object, r.ok ? 200 : 422);
   });
 
+  app.post("/assist", async (c) => {
+    if (!(await allow(`assist:${c.get("userId")}`)) || !(await spend(c.get("userId"), "assist"))) return c.json({ error: "too many requests" }, 429);
+    if (!assist) return c.json({ error: "AI help is not configured" }, 503);
+    const r = await assist(await c.req.text()).catch(() => null);
+    if (!r || (!r.ok && r.status !== 422)) return c.json({ error: "AI help is unavailable" }, 502);
+    return c.json(await r.json() as object, r.ok ? 200 : 422);
+  });
+
+  app.get("/dashboard", async (c) => {
+    const user = c.get("userId");
+    const rows = (await withUser(user, (q) => q("select kind, n from usage where day = current_date"))).rows;
+    const usage = Object.fromEntries(Object.keys(LIMITS).map((k) => [k, { used: rows.find((r) => r.kind === k)?.n ?? 0, limit: LIMITS[k as keyof typeof LIMITS] }]));
+    const alerts = await alertSummary?.().then((r) => (r.ok ? r.json() : null)).catch(() => null) ?? null;
+    return c.json({ usage, alerts });
+  });
+
   app.get("/search", async (c) => {
     const q = z.string().trim().min(3).max(300).safeParse(c.req.query("q"));
-    return q.success ? c.json(await search(q.data, searchConfig)) : c.json({ error: "invalid query" }, 400);
+    if (!q.success) return c.json({ error: "invalid query" }, 400);
+    if (!(await spend(c.get("userId"), "search"))) return c.json({ error: "daily search limit reached" }, 429);
+    return c.json(await search(q.data, searchConfig));
   });
 
   app.get("/projects", async (c) => {

@@ -60,6 +60,7 @@ def assess(code_text, printed_batch, printed_expiry, today):
         warn = warn or level == "warning"
         findings.append({"level": level, "text": text})
     coded = parse_gs1(code_text) if code_text else None
+    printed_expiry_read = printed_expiry
 
     if not code_text:
         add("info", "No QR or barcode was provided. Only some brands are required to carry one, so this alone is not a warning sign.")
@@ -80,11 +81,8 @@ def assess(code_text, printed_batch, printed_expiry, today):
     if not printed_batch and not (coded and coded["batch"]):
         add("info", "No batch number was read.")
 
-    if warn:
-        verdict = "warning_signs"
-    elif any(f["text"].startswith("The code was read") or f["text"].startswith("No batch") for f in findings) and not coded:
-        verdict = "could_not_check"
-    else:
-        verdict = "no_warning_signs_found"
+    # "No warning signs" needs a real cross-check: a readable code compared with the printed batch or expiry.
+    compared = bool(coded) and ((coded["batch"] and printed_batch) or (coded["expiry"] and printed_expiry_read))
+    verdict = "warning_signs" if warn else "no_warning_signs_found" if compared else "could_not_check"
     return {"verdict": verdict, "findings": findings,
             "advice": "This result cannot prove a medicine is genuine. If anything looks wrong, or you are unsure, ask a pharmacist before use and report suspected fakes to your state drug control office or CDSCO."}

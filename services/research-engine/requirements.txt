@@ -8,3 +8,4 @@ rapidocr
 onnxruntime
 zxing-cpp
 pillow
+anthropic

@@ -1,0 +1,9 @@
+product,batch,manufacturer,kind,month,source,review_flags
+COVISHIELD (ChAdOx1 nCoV-19 vaccine),4121Z040,Serum Institute of India (stated),spurious,2021-08,https://www.who.int/news/item/31-08-2021-medical-product-alert-n-5-2021-falsified-covishield-vaccine,WHO says the expiry date on this batch was falsified; confirm batch on the WHO page
+COVISHIELD (ChAdOx1 nCoV-19 vaccine),4126Z079,Serum Institute of India (stated),spurious,2021-08,https://www.who.int/news/item/31-08-2021-medical-product-alert-n-5-2021-falsified-covishield-vaccine,WHO says the batch number and the spelling COVISHELD were falsified; confirm batch on the WHO page
+Remdesivir injection 100mg/20ml,EN2005A2-B,,spurious,2021-08,https://www.who.int/news/item/13-08-2021-medical-product-alert-n-4-2021-falsified-remdesivir,confirm batch on the WHO page
+Remdesivir injection 100mg/20ml,EN2009D7-Q,,spurious,2021-08,https://www.who.int/news/item/13-08-2021-medical-product-alert-n-4-2021-falsified-remdesivir,confirm batch on the WHO page
+DEFITELIO (defibrotide sodium),20G20A,,spurious,2023-09,https://www.who.int/news/item/04-09-2023-medical-product-alert-n-7-2023--falsified-defitelio-(defibrotide),detected in India; confirm batch on the WHO page
+COLDRIF oral liquid,SR-13,Sresan Pharmaceutical,nsq,2025-10,https://cdn.who.int/media/docs/default-source/substandard-and-falsified/n5_2025_syrup-medicines_en.pdf,batch read from a reproduction of the WHO annex; confirm in the WHO PDF
+Respifresh TR oral liquid,R01GL2523,Rednex Pharmaceuticals,nsq,2025-10,https://cdn.who.int/media/docs/default-source/substandard-and-falsified/n5_2025_syrup-medicines_en.pdf,batch read from a reproduction of the WHO annex; confirm in the WHO PDF
+ReLife oral liquid,LSL25160,Shape Pharma,nsq,2025-10,https://cdn.who.int/media/docs/default-source/substandard-and-falsified/n5_2025_syrup-medicines_en.pdf,batch read from a reproduction of the WHO annex; confirm in the WHO PDF
