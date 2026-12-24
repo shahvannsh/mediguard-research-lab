@@ -1,3 +1,4 @@
+import { apiUrl } from "./api";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 type Exp = { id: string; name: string; status: string; dataset_sha256: string | null; code_version: string | null; seed: string | null; metrics: Record<string, number> };
@@ -6,7 +7,7 @@ export function Experiments({ project, token }: { project: string; token: string
   const [items, setItems] = useState<Exp[]>([]), [files, setFiles] = useState<{ id: string; name: string }[]>([]);
   const [status, setStatus] = useState("planned"), [msg, setMsg] = useState("");
   const call = useCallback(async (path: string, init: RequestInit = {}) => {
-    const r = await fetch(`/api/projects/${project}${path}`, { ...init, headers: { authorization: `Bearer ${token}` } });
+    const r = await fetch(apiUrl(`/projects/${project}${path}`), { ...init, headers: { authorization: `Bearer ${token}` } });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || "The request failed.");
     return data;

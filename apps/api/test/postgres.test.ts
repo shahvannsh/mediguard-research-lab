@@ -42,3 +42,19 @@ describe.skipIf(!runtimeUrl)("limited runtime login", () => {
     } finally { await sql.end(); }
   });
 });
+
+describe.skipIf(!url)("Supabase Data API roles", () => {
+  test("anon and authenticated cannot read or call anything of ours", async () => {
+    const sql = postgres(url!, { max: 1, prepare: false });
+    try {
+      const roles = (await sql`select rolname from pg_roles where rolname in ('anon', 'authenticated')`).map((r) => r.rolname as string);
+      if (process.env.EXPECT_DATA_API_ROLES) expect(roles.sort()).toEqual(["anon", "authenticated"]);   // CI creates them, so this cannot pass by checking nothing
+      for (const role of roles) {
+        await sql.unsafe(`set role ${role}`);
+        for (const t of ["projects", "files", "papers", "experiments", "manuscripts", "usage", "audit_log"])
+          await expect(sql.unsafe(`select * from ${t}`)).rejects.toThrow(/permission denied/);
+        await sql.unsafe("reset role");
+      }
+    } finally { await sql.end(); }
+  });
+});

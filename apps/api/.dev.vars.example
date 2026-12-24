@@ -1,0 +1,14 @@
+# Copy to apps/api/.dev.vars (git ignores it). Plain NAME=value lines, no quotes. These are SECRETS.
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+# Use the limited login from docs/HARDENING.md for real use. The admin login is only for running migrations.
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:6543/postgres
+ENGINE_URL=http://localhost:8000
+# A long random text. The SAME value must be set for the Python service.
+ENGINE_SECRET=
+# Optional
+# OPENALEX_API_KEY=
+# CROSSREF_MAILTO=you@example.com
+# SUPABASE_SECRET_KEY=        needed only for "delete my account"; never share it
+# RESEARCH_TOOLS=1            turns on the research tools API (also set VITE_RESEARCH_TOOLS=1 in the web app)
+# ALLOWED_ORIGIN=https://your-web-address   production: the one web address allowed to call the API from a browser
+# PUBLIC_URL=https://your-api-address       production: the API's public address (used by the MCP sign-in discovery)

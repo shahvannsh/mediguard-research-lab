@@ -4,7 +4,7 @@ import { createApp } from "./app";
 import { withUserFrom } from "./db";
 import type { Store } from "./files";
 
-type Env = { SUPABASE_SECRET_KEY?: string; OPENALEX_API_KEY?: string; CROSSREF_MAILTO?: string; ENGINE_URL?: string; ENGINE_SECRET?: string; FILES: Store; SUPABASE_URL: string; DATABASE_URL: string; API_LIMIT: { limit(o: { key: string }): Promise<{ success: boolean }> } };
+type Env = { ALLOWED_ORIGIN?: string; PUBLIC_URL?: string; RESEARCH_TOOLS?: string; SUPABASE_SECRET_KEY?: string; OPENALEX_API_KEY?: string; CROSSREF_MAILTO?: string; ENGINE_URL?: string; ENGINE_SECRET?: string; FILES: Store; SUPABASE_URL: string; DATABASE_URL: string; API_LIMIT: { limit(o: { key: string }): Promise<{ success: boolean }> } };
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 
 export default {
@@ -16,12 +16,15 @@ export default {
     const sql = postgres(env.DATABASE_URL, { max: 1, prepare: false });
     try {
       return await createApp({ key: jwks, issuer, store: env.FILES,
-        scan: env.ENGINE_URL && env.ENGINE_SECRET ? (body) =>
-          fetch(`${env.ENGINE_URL}/scan`, { method: "POST", body, headers: { "x-engine-secret": env.ENGINE_SECRET! }, signal: AbortSignal.timeout(60_000) }) : undefined,
+        scan: env.ENGINE_URL && env.ENGINE_SECRET ? (photo) =>
+          fetch(`${env.ENGINE_URL}/scan`, { method: "POST", body: photo, headers: { "x-engine-secret": env.ENGINE_SECRET! }, signal: AbortSignal.timeout(60_000) }) : undefined,
         assist: env.ENGINE_URL && env.ENGINE_SECRET ? (body) =>
           fetch(`${env.ENGINE_URL}/assist`, { method: "POST", body, headers: { "x-engine-secret": env.ENGINE_SECRET!, "content-type": "application/json" }, signal: AbortSignal.timeout(60_000) }) : undefined,
         alertSummary: env.ENGINE_URL && env.ENGINE_SECRET ? () =>
           fetch(`${env.ENGINE_URL}/alerts/summary`, { headers: { "x-engine-secret": env.ENGINE_SECRET! }, signal: AbortSignal.timeout(8000) }) : undefined,
+        engineGet: env.ENGINE_URL && env.ENGINE_SECRET ? (path) =>
+          fetch(`${env.ENGINE_URL}${path}`, { headers: { "x-engine-secret": env.ENGINE_SECRET! }, signal: AbortSignal.timeout(8000) }) : undefined,
+        publicUrl: env.PUBLIC_URL, researchEnabled: env.RESEARCH_TOOLS === "1", allowedOrigin: env.ALLOWED_ORIGIN,
         deleteUser: env.SUPABASE_SECRET_KEY ? async (id) => {
           const r = await fetch(`${issuer}/admin/users/${id}`, { method: "DELETE", headers: { apikey: env.SUPABASE_SECRET_KEY! } });
           return r.ok || r.status === 404;

@@ -1,3 +1,5 @@
+> **Superseded.** This is the original plan for a research platform. MediGuard is now a medicine-checking app. For what exists today, read README.md, DECISIONS.md, PROGRESS.md and the deploy/ folder.
+
 # Architecture — MediGuard Research Lab
 
 ## Target system context

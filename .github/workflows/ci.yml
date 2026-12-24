@@ -17,8 +17,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+      - run: npm run lint -w apps/web
+      - run: npm audit --audit-level=high
+      - name: Mimic Supabase's open-by-default roles
+        run: |
+          psql postgres://postgres:ci-only@localhost:5432/postgres -c "create role anon nologin" -c "create role authenticated nologin" -c "grant usage on schema public to anon, authenticated" -c "alter default privileges in schema public grant all on tables to anon, authenticated" -c "alter default privileges in schema public grant all on functions to anon, authenticated"
       - run: npm test
-        env: { TEST_DATABASE_URL: "postgres://postgres:ci-only@localhost:5432/postgres" }
+        env: { TEST_DATABASE_URL: "postgres://postgres:ci-only@localhost:5432/postgres", EXPECT_DATA_API_ROLES: "1" }
   engine:
     runs-on: ubuntu-latest
     steps:
@@ -27,3 +32,6 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -r services/research-engine/requirements.txt
       - run: pytest services/research-engine
+      # CVE-2026-137940 (Pillow ImageMath crash) is accepted for now: we never use ImageMath, and tests/test_image_formats.py
+      # fails if that changes. Remove this ignore once pillow 13.1.0 can be installed.
+      - run: pip install pip-audit && pip-audit -r services/research-engine/requirements.txt --ignore-vuln CVE-2026-137940

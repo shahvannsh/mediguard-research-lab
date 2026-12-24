@@ -23,3 +23,7 @@ Quotas (built): 20 projects per user, 20 files per project, 100 MB files per use
 - Delete-account does not cancel usage history that other tables hold; review.
 - Scan files for malware if file uploads stay public.
 - Security review and accessibility testing.
+
+## Switches added in the risk review
+- Research tools are OFF by default in public builds. Turn them on for your own use with `VITE_RESEARCH_TOOLS=1` in apps/web/.env.local AND `RESEARCH_TOOLS=1` in apps/api/.dev.vars.
+- At most 2 photo scans run at once (`SCAN_CONCURRENCY` in the Python window); extra requests get "busy, try again".

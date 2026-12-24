@@ -1,9 +1,10 @@
+import { apiUrl } from "./api";
 import { useCallback, useEffect, useState } from "react";
 
 export function Saved({ project, token }: { project: string; token: string }) {
   const [items, setItems] = useState<{ doi: string; title: string; year: number | null }[]>([]), [msg, setMsg] = useState("Loading saved papers…");
   const call = useCallback(async (query = "", method = "GET") => {
-    const r = await fetch(`/api/projects/${project}/papers${query}`, { method, headers: { authorization: `Bearer ${token}` } });
+    const r = await fetch(apiUrl(`/projects/${project}/papers${query}`), { method, headers: { authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error();
     return r.json();
   }, [project, token]);

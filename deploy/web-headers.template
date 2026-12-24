@@ -1,0 +1,10 @@
+# Copy to apps/web/public/_headers for Cloudflare Pages, after replacing the two placeholders.
+# It starts in REPORT-ONLY mode: it never blocks anything, it only logs what it would block in the browser console.
+# Test every screen (sign-in, live camera, photo check, data page), fix what it reports, then rename the first header
+# to Content-Security-Policy to enforce it. UNTESTED in a browser.
+/*
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://YOUR-PROJECT.supabase.co https://YOUR-API-HOST; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()

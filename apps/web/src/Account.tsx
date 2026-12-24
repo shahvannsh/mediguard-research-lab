@@ -1,3 +1,4 @@
+import { apiUrl } from "./api";
 import { useState } from "react";
 
 export function Account({ token, onDeleted }: { token: string; onDeleted: () => void }) {
@@ -5,7 +6,7 @@ export function Account({ token, onDeleted }: { token: string; onDeleted: () => 
   async function call(path: string, method = "GET") {
     setBusy(true); setMsg("Working…");
     try {
-      const r = await fetch(`/api/account${path}`, { method, headers: { authorization: `Bearer ${token}` } });
+      const r = await fetch(apiUrl(`/account${path}`), { method, headers: { authorization: `Bearer ${token}` } });
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error);
       setMsg("");
       return r;

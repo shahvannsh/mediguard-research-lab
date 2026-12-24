@@ -1,3 +1,4 @@
+import { apiUrl } from "./api";
 import { useCallback, useEffect, useState } from "react";
 
 type File_ = { id: string; name: string; size: number };
@@ -9,7 +10,7 @@ export function Files({ project, token }: { project: string; token: string }) {
   const [files, setFiles] = useState<File_[] | null>(null), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const api = useCallback(async (path: string, init: RequestInit = {}) => {
-    const r = await fetch(`/api/projects/${project}/files${path}`, { ...init, headers: { authorization: `Bearer ${token}` } });
+    const r = await fetch(apiUrl(`/projects/${project}/files${path}`), { ...init, headers: { authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as any).error ?? (r.status === 413 ? "The file is over 5 MB." : "") );
     return r;
   }, [project, token]);

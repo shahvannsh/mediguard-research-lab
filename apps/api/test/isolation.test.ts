@@ -8,7 +8,7 @@ const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-2
 const issuer = "https://test.invalid/auth/v1";
 const deleted: string[] = [];
 const objects = new Map<string, Uint8Array>();
-let tokenC = "", limited = false, audit: () => Promise<any[]>, app: ReturnType<typeof createApp>, withUser: WithUser, a: string, b: string, expired: string, forged: string;
+let pubKey: CryptoKey, tokenClient = "", tokenC = "", limited = false, audit: () => Promise<any[]>, app: ReturnType<typeof createApp>, withUser: WithUser, a: string, b: string, expired: string, forged: string;
 
 beforeAll(async () => {
   const db = new PGlite();
@@ -32,8 +32,11 @@ beforeAll(async () => {
     new SignJWT().setProtectedHeader({ alg: "ES256" }).setSubject(sub).setIssuer(issuer)
       .setAudience("authenticated").setExpirationTime(exp).sign(key);
   [a, b, expired, forged] = await Promise.all([sign(A), sign(B), sign(A, keys.privateKey, "-1m"), sign(A, other.privateKey)]);
+  pubKey = keys.publicKey as CryptoKey;
   tokenC = await sign(C);
-  app = createApp({ key: async () => keys.publicKey, issuer, withUser, limits: { search: 2, scan: 1 }, alertSummary: async () => Response.json({ records: 3, latestMonth: "2026-01", byAuthority: { CDSCO: 3 } }), scan: async (b) => { await new Response(b).arrayBuffer(); return Response.json({ stub: true }); }, assist: async (t) => Response.json({ echoed: t.length }), deleteUser: async (id) => { deleted.push(id); return true; }, search: { fetcher: (async (u: string) => u.includes("crossref") && u.includes("fixture")
+  tokenClient = await new SignJWT({ client_id: "11111111-aaaa-4aaa-8aaa-111111111111" }).setProtectedHeader({ alg: "ES256" }).setSubject(A)
+    .setIssuer(issuer).setAudience("authenticated").setExpirationTime("5m").sign(keys.privateKey);
+  app = createApp({ key: async () => keys.publicKey, issuer, withUser, limits: { search: 2, scan: 1 }, engineGet: async (path) => path.startsWith("/alerts/check") ? Response.json({ hit: true, findings: [{ level: "warning", text: "This batch matches a fixture alert." }], records: 3, latestMonth: "2026-01" }) : Response.json({ path }), alertSummary: async () => Response.json({ records: 3, latestMonth: "2026-01", byAuthority: { CDSCO: 3 } }), scan: async (b) => { expect(b).toBeInstanceOf(ArrayBuffer); return Response.json({ stub: true }); }, assist: async (t) => Response.json({ echoed: t.length }), deleteUser: async (id) => { deleted.push(id); return true; }, search: { fetcher: (async (u: string) => u.includes("crossref") && u.includes("fixture")
     ? Response.json({ message: { title: ["Synthetic fixture"], DOI: "10.0000/fixture" } })
     : new Response("", { status: 404 })) as unknown as typeof fetch }, allow: async () => !limited, store: {
     put: async (k, d) => objects.set(k, d), delete: async (k) => objects.delete(k),
@@ -45,7 +48,7 @@ const call = (path: string, token?: string, method = "GET", body?: unknown) =>
     body: body ? JSON.stringify(body) : undefined });
 
 test("rejects missing, expired and forged tokens", async () => {
-  for (const path of ["/projects", "/search?q=test", "/account/export", "/scan", "/assist", "/dashboard"])
+  for (const path of ["/projects", "/search?q=test", "/account/export", "/scan", "/assist", "/dashboard", "/data/summary", "/data/search"])
     for (const t of [undefined, expired, forged, "junk"]) expect((await call(path, t)).status).toBe(401);
 });
 
@@ -199,4 +202,70 @@ test("dashboard shows only the caller's usage plus alert-data coverage", async (
   expect(d.alerts).toEqual({ records: 3, latestMonth: "2026-01", byAuthority: { CDSCO: 3 } });
   const own = await (await call("/dashboard", b)).json() as any;
   expect(own.usage.search.used).toBe(3); // from the daily-cap test above: user B only
+});
+
+test("data pages need sign-in, validate filters and pass them on safely", async () => {
+  expect(await (await call("/data/summary", a)).json()).toEqual({ path: "/alerts/summary" });
+  const ok = await (await call("/data/search?q=ab%26x&kind=nsq&page=2", a)).json() as { path: string };
+  expect(ok.path).toBe("/alerts/search?q=ab%26x&kind=nsq&authority=&month=&page=2");   // the search text is encoded, not trusted
+  for (const bad of ["kind=oops", "page=99", "page=0", "month=2026-13", "authority=EVIL", `q=${"x".repeat(101)}`]) expect((await call(`/data/search?${bad}`, a)).status).toBe(400);
+});
+
+// ---- MCP server ----
+const rpc = (token: string | undefined, body: object, path = "/mcp") => app.request(path, { method: "POST",
+  headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+
+test("MCP needs a token from a connected AI app, and tells the client where to sign in", async () => {
+  const none = await rpc(undefined, list);
+  expect(none.status).toBe(401);
+  expect(none.headers.get("www-authenticate")).toContain("/.well-known/oauth-protected-resource");
+  expect((await rpc(forged, list)).status).toBe(401);
+  expect((await rpc(a, list)).status).toBe(403);                      // an ordinary web session is not accepted on /mcp
+  const meta = await (await app.request("/.well-known/oauth-protected-resource")).json() as any;
+  expect(meta.authorization_servers).toEqual([issuer]);
+  expect(meta.resource.endsWith("/mcp")).toBe(true);
+});
+
+test("an AI app's token works on /mcp only, never on the user's own data", async () => {
+  for (const path of ["/projects", "/dashboard", "/account/export", "/scan"]) expect((await call(path, tokenClient)).status).toBe(403);
+});
+
+test("MCP lists two read-only tools and answers with the safety wording", async () => {
+  const tools = await (await rpc(tokenClient, list)).json() as any;
+  expect(tools.result.tools.map((t: any) => t.name).sort()).toEqual(["check_batch", "search_official_alerts"]);
+  expect(tools.result.tools.every((t: any) => t.annotations.readOnlyHint === true)).toBe(true);
+  const ask = async (name: string, args: object) => ((await (await rpc(tokenClient, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name, arguments: args } })).json()) as any).result;
+  const hit = await ask("check_batch", { product: "Zedrol", batch: "AB123" });
+  expect(hit.content[0].text).toContain("cannot prove either");
+  const bad = await ask("check_batch", { product: "Z", batch: "AB123" });      // too short: refused by the input rules
+  expect(bad.isError).toBe(true);
+});
+
+test("research tools can be switched off", async () => {
+  const off = createApp({ key: async () => (await generateKeyPair("ES256")).publicKey, issuer, withUser, allow: async () => true, store: { put: async () => 0, get: async () => null, delete: async () => 0 }, researchEnabled: false });
+  expect((await off.request("/projects")).status).toBe(404);
+  expect((await off.request("/search?q=abc")).status).toBe(404);
+  expect((await off.request("/dashboard")).status).toBe(401);          // the checker itself is still there
+});
+
+test("cross-site browser access is allowed for one named origin only", async () => {
+  const withOrigin = createApp({ key: async () => (await generateKeyPair("ES256")).publicKey, issuer, withUser, allow: async () => true,
+    store: { put: async () => 0, get: async () => null, delete: async () => 0 }, allowedOrigin: "https://app.example.test" });
+  const ask = (origin: string, app2 = withOrigin) => app2.request("/projects", { method: "OPTIONS", headers: { origin, "access-control-request-method": "GET", "access-control-request-headers": "authorization" } });
+  expect((await ask("https://app.example.test")).headers.get("access-control-allow-origin")).toBe("https://app.example.test");
+  expect((await ask("https://evil.example.test")).headers.get("access-control-allow-origin") ?? "").toBe("");
+  expect((await ask("https://app.example.test", app)).headers.get("access-control-allow-origin") ?? "").toBe("");   // none configured: nobody
+});
+
+test("a checker that is down gives a clean 502, a busy one a clean 503, never a crash", async () => {
+  const build = (scan: (b: ArrayBuffer) => Promise<Response>) => createApp({ key: async () => pubKey, issuer, withUser, allow: async () => true,
+    store: { put: async () => 0, get: async () => null, delete: async () => 0 }, scan });
+  const send = (app2: ReturnType<typeof createApp>) => app2.request("/scan", { method: "POST", headers: { authorization: `Bearer ${tokenC}` }, body: new Uint8Array(500) });
+  const down = await send(build(async () => { throw new TypeError("proxy request failed, cannot connect to the specified address"); }));
+  expect(down.status).toBe(502); expect(await down.json()).toEqual({ error: "photo scanning is unavailable" });
+  const busy = await send(build(async () => new Response("busy", { status: 503 })));
+  expect(busy.status).toBe(503); expect(await busy.json()).toEqual({ error: "busy" });
+  const empty = await build(async () => Response.json({})).request("/scan", { method: "POST", headers: { authorization: `Bearer ${tokenC}` }, body: new Uint8Array(0) });
+  expect(empty.status).toBe(400);
 });

@@ -1,17 +1,18 @@
+import { apiUrl } from "./api";
 import { useState } from "react";
 
 export function SaveButton({ doi, token }: { doi: string; token: string }) {
   const [projects, setProjects] = useState<{ id: string; title: string }[] | null>(null), [msg, setMsg] = useState("");
   const headers = { authorization: `Bearer ${token}` };
   async function open() {
-    const r = await fetch("/api/projects", { headers }).catch(() => null);
+    const r = await fetch(apiUrl("/projects"), { headers }).catch(() => null);
     if (!r?.ok) return setMsg("Projects could not be loaded.");
     const list = await r.json();
     setProjects(list); setMsg(list.length ? "" : "Create a project first.");
   }
   async function save(id: string) {
     setMsg("Saving…");
-    const r = await fetch(`/api/projects/${id}/papers`, { method: "POST", headers, body: JSON.stringify({ doi }) }).catch(() => null);
+    const r = await fetch(apiUrl(`/projects/${id}/papers`), { method: "POST", headers, body: JSON.stringify({ doi }) }).catch(() => null);
     setMsg(r?.ok ? "Saved." : r?.status === 422 ? "This DOI could not be confirmed, so it was not saved." : "The paper was not saved.");
   }
   return (

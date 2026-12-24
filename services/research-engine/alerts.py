@@ -11,7 +11,8 @@ PATH = pathlib.Path(__file__).parent / "data" / "alerts.jsonl"
 
 DEMO_PATH = pathlib.Path(__file__).parent / "data" / "demo_alerts.jsonl"
 
-def load(path=PATH):
+def load(path=None):
+    path = path or PATH
     """Real alert records. Fictional demo records are added ONLY when MEDIGUARD_DEMO_ALERTS=1 (for testing the warning screen)."""
     recs = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if path.exists() else []
     if os.environ.get("MEDIGUARD_DEMO_ALERTS") == "1" and DEMO_PATH.exists():

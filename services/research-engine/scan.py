@@ -52,9 +52,20 @@ def expiry_date(yymmdd):
 
 def norm(s): return re.sub(r"[^A-Z0-9]", "", (s or "").upper())
 
-def assess(code_text, printed_batch, printed_expiry, today):
+def batch_in_text(coded_batch, ocr_text):
+    """True if the batch from the code also appears anywhere in the printed text. Needs 4+ characters to avoid chance matches."""
+    b = norm(coded_batch)
+    return len(b) >= 4 and b in norm(ocr_text)
+
+def expiry_in_text(coded_expiry, ocr_text):
+    if not coded_expiry:
+        return False
+    mm, yyyy = f"{coded_expiry.month:02d}", str(coded_expiry.year)
+    return bool(re.search(rf"(?<!\d){mm}\s*[/.\-]\s*{yyyy}(?!\d)", ocr_text))
+
+def assess(code_text, printed_batch, printed_expiry, today, ocr_text=""):
     """printed_expiry: a date or None. Returns {verdict, findings}."""
-    findings, warn = [], False
+    findings, warn, batch_seen = [], False, False
     def add(level, text):
         nonlocal warn
         warn = warn or level == "warning"
@@ -74,6 +85,11 @@ def assess(code_text, printed_batch, printed_expiry, today):
             add("warning", "The expiry date in the code does not match the expiry read from the pack. Photo text can be misread, so compare them by eye.")
         if coded["batch"] and printed_batch and norm(coded["batch"]) != norm(printed_batch):
             add("warning", "The batch number in the code does not match the batch read from the pack. Photo text can be misread, so compare them by eye.")
+        if coded["batch"] and not printed_batch and batch_in_text(coded["batch"], ocr_text):
+            batch_seen = True
+            add("info", f"The batch number in the code ({coded['batch']}) also appears in the printed text.")
+        if exp and not printed_expiry and expiry_in_text(exp, ocr_text):
+            add("info", f"The expiry month in the code ({exp.strftime('%m/%Y')}) also appears in the printed text.")
         add("info", "The code's contents were not confirmed with the manufacturer or a regulator.")
         printed_expiry = printed_expiry or exp
     if printed_expiry and printed_expiry < today:
@@ -82,7 +98,7 @@ def assess(code_text, printed_batch, printed_expiry, today):
         add("info", "No batch number was read.")
 
     # "No warning signs" needs a real cross-check: a readable code compared with the printed batch or expiry.
-    compared = bool(coded) and ((coded["batch"] and printed_batch) or (coded["expiry"] and printed_expiry_read))
+    compared = bool(coded) and ((coded["batch"] and printed_batch) or batch_seen or (coded["expiry"] and printed_expiry_read))
     verdict = "warning_signs" if warn else "no_warning_signs_found" if compared else "could_not_check"
     return {"verdict": verdict, "findings": findings,
             "advice": "This result cannot prove a medicine is genuine. If anything looks wrong, or you are unsure, ask a pharmacist before use and report suspected fakes to your state drug control office or CDSCO."}

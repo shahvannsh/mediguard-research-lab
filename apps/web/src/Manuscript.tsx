@@ -1,3 +1,4 @@
+import { apiUrl } from "./api";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const SECTIONS = ["Title", "Abstract", "Introduction", "Related work", "Methods", "Results", "Discussion", "Limitations", "Ethics", "Data availability"];
@@ -8,7 +9,7 @@ export function Manuscript({ project, token }: { project: string; token: string 
   auth.current = token; // token refreshes must not reload the editor over unsaved text
   const state = useRef({ text: {} as Record<string, string>, version: 0, edit: 0, saved: 0, conflict: false, queue: Promise.resolve() });
   const call = useCallback(async (path = "", init: RequestInit = {}) => {
-    const r = await fetch(`/api/projects/${project}/manuscript${path}`, { ...init, headers: { authorization: `Bearer ${auth.current}` } });
+    const r = await fetch(apiUrl(`/projects/${project}/manuscript${path}`), { ...init, headers: { authorization: `Bearer ${auth.current}` } });
     if (!r.ok) throw new Error(String(r.status));
     return r.json();
   }, [project]);

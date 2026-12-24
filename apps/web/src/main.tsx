@@ -7,6 +7,8 @@ import { Logo } from "./Logo";
 import { Dashboard, type View } from "./Dashboard";
 import { Landing } from "./Landing";
 import { About } from "./About";
+import { Consent } from "./Consent";
+import { Data } from "./Data";
 import { Account } from "./Account";
 import { Turnstile, turnstileOn } from "./Turnstile";
 import { Search } from "./Search";
@@ -54,7 +56,10 @@ export function Auth({ mode, setMode, done }: { mode: Mode; setMode: (m: Mode) =
   );
 }
 
-const NAV: [View, string][] = [["dashboard", "Dashboard"], ["check", "Check a medicine"], ["research", "Research tools"], ["about", "About"], ["account", "Account"]];
+/** Research tools are for the MediGuard paper. They stay off in a public build unless VITE_RESEARCH_TOOLS=1. */
+const RESEARCH = import.meta.env.VITE_RESEARCH_TOOLS === "1";
+const NAV: [View, string][] = ([["dashboard", "Dashboard"], ["check", "Check a medicine"], ["data", "Our data"], ["research", "Research tools"], ["about", "About"], ["account", "Account"]] as [View, string][])
+  .filter(([v]) => RESEARCH || v !== "research");
 
 function App() {
   const [session, setSession] = useState<Session | null>(null), [mode, setMode] = useState<Mode>("in"), [view, setView] = useState<View>("dashboard");
@@ -65,7 +70,7 @@ function App() {
     if (event === "PASSWORD_RECOVERY") setMode("newpass");
     if (event === "SIGNED_OUT") setView("dashboard");
   }).data.subscription.unsubscribe, []);
-  const signedIn = Boolean(session) && mode !== "newpass", token = session?.access_token ?? "";
+  const signedIn = Boolean(session) && mode !== "newpass", token = session?.access_token ?? "", onConsent = window.location.pathname === "/oauth/consent";
   return (
     <div className="mx-auto max-w-5xl px-4 py-4">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3 py-2">
@@ -80,11 +85,13 @@ function App() {
       </header>
       <main>
         {!supabase ? <p role="alert">Sign-in is not configured. Add your Supabase URL and publishable key to apps/web/.env.local, then restart.</p>
+          : onConsent ? (signedIn ? <Consent supabase={supabase} /> : <div className="mx-auto max-w-md space-y-3"><p>Sign in to connect an AI app to MediGuard.</p><Auth mode={mode} setMode={setMode} done={() => setMode("in")} /></div>)
           : !signedIn ? <Landing auth={<Auth mode={mode} setMode={setMode} done={() => setMode("in")} />} />
           : <div key={session!.user.id}>
               {view === "dashboard" && <Dashboard token={token} go={setView} />}
               {view === "check" && <Scan token={token} />}
-              {view === "research" && <><p className="text-(--muted)">Tools for the MediGuard research paper.</p><Projects token={token} /><Search token={token} /></>}
+              {view === "data" && <Data token={token} />}
+              {view === "research" && RESEARCH && <><p className="text-(--muted)">Tools for the MediGuard research paper.</p><Projects token={token} /><Search token={token} /></>}
               {view === "about" && <About />}
               {view === "account" && <Account token={token} onDeleted={() => supabase.auth.signOut({ scope: "local" })} />}
             </div>}

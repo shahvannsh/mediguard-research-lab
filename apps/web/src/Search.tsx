@@ -1,3 +1,4 @@
+import { apiUrl } from "./api";
 import { SaveButton } from "./SaveButton";
 import { useState, type FormEvent } from "react";
 
@@ -11,7 +12,7 @@ export function Search({ token }: { token: string }) {
   async function submit(e: FormEvent) {
     e.preventDefault(); setMsg("Searching…"); setPapers([]); setCopied(-1);
     try {
-      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { headers: { authorization: `Bearer ${token}` } });
+      const r = await fetch(apiUrl(`/search?q=${encodeURIComponent(q)}`), { headers: { authorization: `Bearer ${token}` } });
       if (!r.ok) throw new Error();
       const data = await r.json() as { papers: Paper[]; failed: string[] };
       setPapers(data.papers);

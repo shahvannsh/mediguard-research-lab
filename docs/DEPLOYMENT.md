@@ -1,3 +1,5 @@
+> **Superseded.** This is the original plan for a research platform. MediGuard is now a medicine-checking app. For what exists today, read README.md, DECISIONS.md, PROGRESS.md and the deploy/ folder.
+
 # Deployment Guide — Target Plan
 
 This is a target deployment design, not a claim that infrastructure has already been provisioned.

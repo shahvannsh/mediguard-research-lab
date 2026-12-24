@@ -10,3 +10,6 @@ node_modules/
 .wrangler/
 .dev.vars
 apps/web/dist/
+apps/web/public/tesseract/
+!.env.example
+!.dev.vars.example

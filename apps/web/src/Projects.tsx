@@ -1,3 +1,4 @@
+import { apiUrl } from "./api";
 import { Manuscript } from "./Manuscript";
 import { Experiments } from "./Experiments";
 import { Saved } from "./Saved";
@@ -12,7 +13,7 @@ export function Projects({ token }: { token: string }) {
   const [title, setTitle] = useState(""), [confirm, setConfirm] = useState(""), [busy, setBusy] = useState(false);
 
   const api = useCallback(async (path: string, init: RequestInit = {}) => {
-    const r = await fetch(`/api/projects${path}`, { ...init, headers: { authorization: `Bearer ${token}` } });
+    const r = await fetch(apiUrl(`/projects${path}`), { ...init, headers: { authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error(String(r.status));
     return r.json();
   }, [token]);
