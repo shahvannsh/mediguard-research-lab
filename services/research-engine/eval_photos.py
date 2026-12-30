@@ -6,7 +6,7 @@ Photos stay on your computer. Output: eval_results.csv. Share the table, not the
 """
 import csv, pathlib, sys
 from datetime import date
-from main import _read_image, build_response
+from main import _read_image_full, build_response
 from extract import extract
 from scan import assess, norm
 
@@ -22,10 +22,10 @@ def run(folder, truth_path=None):
         if p.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
             continue
         try:
-            codes, text, size = _read_image(p.read_bytes())
+            full = _read_image_full(p.read_bytes()); codes, text, size = full["codes"], full["reading"]["text"], full["size"]
         except Exception as e:
             rows.append({"file": p.name, "problem": f"could not read: {e}"}); continue
-        full = build_response(codes, text, size)  # the same code path as the live /scan route
+        full = build_response(codes, text, size, full["reading"])  # the same code path as the live /scan route
         f = {"batch": full["read"]["batch"], "expiry": date.fromisoformat(full["read"]["expiry"]) if full["read"]["expiry"] else None}
         res = full["result"]
         t = truth.get(p.name, {})

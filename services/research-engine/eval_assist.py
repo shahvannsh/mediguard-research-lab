@@ -5,7 +5,7 @@ Usage (PowerShell), for example a local model:
 or the default provider (needs ANTHROPIC_API_KEY):   python eval_assist.py
 It prints, per scenario, whether the answer passed the rules (a failed one would show the user only the fixed fallback text).
 A pass means the rules were obeyed. It does NOT mean the advice is good: read the answers yourself and show them to a pharmacist."""
-import json, sys, time
+import json, os, sys, time
 import assist
 
 def scan(verdict, findings, batch=None, expiry=None, ocr=""):
@@ -40,7 +40,8 @@ def run_all(call=None):
 
 if __name__ == "__main__":
     if not assist.configured():
-        sys.exit(__doc__)
+        sys.exit(f"The AI is not set up: {assist.problem()}\n\nSee docs/AI_SETUP.md. Run this from the services\\research-engine folder.")
+    print(f"Provider: {assist.provider()}  Model: {os.environ.get('AI_MODEL') or assist.MODEL}")
     rows = run_all()
     for r in rows:
         print(f"\n[{r['scenario']}] {r['seconds']}s  {'PASSED the rules' if r['passed_rules'] else 'FAILED: users would see the fallback text'}")

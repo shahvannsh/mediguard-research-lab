@@ -50,6 +50,13 @@ def expiry_date(yymmdd):
     except (ValueError, TypeError):
         return None
 
+_LOOKALIKE = str.maketrans("OQILSZBG", "00115286")
+
+def same_but_lookalikes(a, b):
+    """True when two texts differ only in characters that are easy to misread: O/0, I/L/1, S/5, Z/2, B/8, G/6."""
+    x, y = norm(a), norm(b)
+    return x != y and x.translate(_LOOKALIKE) == y.translate(_LOOKALIKE)
+
 def norm(s): return re.sub(r"[^A-Z0-9]", "", (s or "").upper())
 
 def batch_in_text(coded_batch, ocr_text):
@@ -83,7 +90,9 @@ def assess(code_text, printed_batch, printed_expiry, today, ocr_text=""):
         exp = expiry_date(coded["expiry"]) if coded["expiry"] else None
         if exp and printed_expiry and exp != printed_expiry:
             add("warning", "The expiry date in the code does not match the expiry read from the pack. Photo text can be misread, so compare them by eye.")
-        if coded["batch"] and printed_batch and norm(coded["batch"]) != norm(printed_batch):
+        if coded["batch"] and printed_batch and same_but_lookalikes(coded["batch"], printed_batch):
+            add("info", "The batch in the code and the batch read from the photo differ only in characters that are easy to misread, such as O and 0. Compare them by eye.")
+        elif coded["batch"] and printed_batch and norm(coded["batch"]) != norm(printed_batch):
             add("warning", "The batch number in the code does not match the batch read from the pack. Photo text can be misread, so compare them by eye.")
         if coded["batch"] and not printed_batch and batch_in_text(coded["batch"], ocr_text):
             batch_seen = True

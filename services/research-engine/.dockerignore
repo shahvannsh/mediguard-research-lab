@@ -3,3 +3,5 @@ tests
 .venv
 *.csv
 eval_results.csv
+.env
+data/cache

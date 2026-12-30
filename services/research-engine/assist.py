@@ -4,6 +4,8 @@ The rules in scan.py stay in charge. This layer can add concern (escalate) but c
 and any output claiming a medicine is genuine or safe is rejected and replaced by a fixed fallback.
 """
 import json, os, re
+import envfile
+envfile.load()
 
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 CATEGORIES = {"expiry", "batch_or_code_mismatch", "alert_list_match", "unreadable_photo", "packaging_concern", "possible_counterfeit_signs", "other"}
@@ -99,14 +101,31 @@ def openai_compatible_call(system, user, post=None):
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"] or ""
 
+PROVIDERS = {"anthropic": "anthropic", "claude": "anthropic", "openai_compatible": "openai_compatible", "openai-compatible": "openai_compatible",
+             "ollama": "openai_compatible", "local": "openai_compatible", "lmstudio": "openai_compatible", "vllm": "openai_compatible"}
+
+def provider():
+    """The provider from AI_PROVIDER (default anthropic), or None when the value is not recognised."""
+    return PROVIDERS.get(os.environ.get("AI_PROVIDER", "anthropic").strip().lower())
+
 def configured():
-    """True when the chosen provider has what it needs. AI_PROVIDER is anthropic (default) or openai_compatible."""
-    if os.environ.get("AI_PROVIDER", "anthropic") == "openai_compatible":
-        return bool(os.environ.get("AI_MODEL"))
-    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+    """True when the chosen provider has what it needs."""
+    p = provider()
+    return bool(os.environ.get("AI_MODEL")) if p == "openai_compatible" else bool(os.environ.get("ANTHROPIC_API_KEY")) if p == "anthropic" else False
+
+def problem():
+    """Says in plain words what is missing, or an empty string when everything is set."""
+    p = provider()
+    if p is None:
+        return f"AI_PROVIDER is {os.environ.get('AI_PROVIDER')!r}, which is not recognised. Use anthropic, or ollama (or openai_compatible) for a model on your computer."
+    if p == "openai_compatible" and not os.environ.get("AI_MODEL"):
+        return "AI_MODEL is not set. Set it to a name shown by `ollama list`."
+    if p == "anthropic" and not os.environ.get("ANTHROPIC_API_KEY"):
+        return "ANTHROPIC_API_KEY is not set. Put it in services/research-engine/.env, or choose a local model with AI_PROVIDER=ollama and AI_MODEL=..."
+    return ""
 
 def default_call(system, user):
-    return (openai_compatible_call if os.environ.get("AI_PROVIDER", "anthropic") == "openai_compatible" else anthropic_call)(system, user)
+    return (openai_compatible_call if provider() == "openai_compatible" else anthropic_call)(system, user)
 
 def run(scans, answers, round_no, call=None):
     try:

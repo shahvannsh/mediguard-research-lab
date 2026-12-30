@@ -1,4 +1,6 @@
 import hmac, io, json, os, re, zipfile
+import envfile
+envfile.load()   # settings from the .env file in this folder, if there is one
 import pandas as pd
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from starlette.concurrency import run_in_threadpool
@@ -44,36 +46,33 @@ import io, time
 from datetime import date as _date
 from PIL import Image, UnidentifiedImageError
 import alerts as _alerts
+import lookup as _lookup
+import medicine as _medicine
 import scan as _scan
 import extract as _extract
 from scan import assess
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 MAX_IMAGE = 8 * 1024 * 1024
-_ocr = None
-
-def _engine():
-    """One reader, loaded once. Quick or careful reading is chosen per call, so nothing loads in the middle of a scan."""
-    global _ocr
-    if _ocr is None:
-        from rapidocr import RapidOCR
-        _ocr = RapidOCR(params={"Global.max_side_len": 2000})
-    return _ocr
+import ocr as _ocr_mod
 
 def _warm_up():
     """Loads every model at start-up so the first real scan is not slow."""
     try:
         import numpy as np, zxingcpp  # noqa: F401
-        _engine()(np.full((80, 200, 3), 255, dtype="uint8"), use_cls=True)
+        _ocr_mod.engine()(np.full((80, 200, 3), 255, dtype="uint8"), use_cls=True)
     except Exception:
         pass  # a failed warm-up only means the first scan is slow
 
 import threading
 _busy = threading.BoundedSemaphore(int(os.environ.get("SCAN_CONCURRENCY", "2")))  # photo reading is heavy: only a few at once
 app.router.on_startup.append(lambda: threading.Thread(target=_warm_up, daemon=True).start())
+# in the background, keep the latest CDSCO months up to date (does nothing when the server is set to offline)
+app.router.on_startup.append(lambda: threading.Thread(target=_lookup.refresh_loop, daemon=True).start())
 
-def _read_image(data: bytes):
-    import numpy as np, zxingcpp
+def _read_image_full(data: bytes):
+    """Opens the photo, reads any QR or barcode, then reads the text. Returns everything the scan needs."""
+    import zxingcpp
     try:  # only these three decoders may run; TIFF, GIF, PDF and the rest are refused before any decoding starts
         img = Image.open(io.BytesIO(data), formats=["JPEG", "PNG", "WEBP"])
     except UnidentifiedImageError:
@@ -85,19 +84,22 @@ def _read_image(data: bytes):
         img = img.resize((img.width * 2, img.height * 2), Image.LANCZOS)
     img.thumbnail((2000, 2000))
     codes = [b.text for b in zxingcpp.read_barcodes(img) if b.text]
-    quick = img.copy(); quick.thumbnail((1280, 1280))
-    text = "\n".join(_engine()(np.array(quick), use_cls=False).txts or [])
-    found = _extract.extract(text)
     coded = _scan.parse_gs1(codes[0]) if codes else None
-    if not (found["batch"] or found["expiry"] or (coded and coded["batch"] and _scan.batch_in_text(coded["batch"], text))):
-        text = "\n".join(_engine()(np.array(img), use_cls=True).txts or [])  # nothing found quickly: read again, larger and with the rotation check
-    return codes, text, size
+    enough = (lambda t: _scan.batch_in_text(coded["batch"], t)) if coded and coded["batch"] else None
+    reading = _ocr_mod.read(img, "vote", enough=enough)
+    return {"codes": codes, "size": size, "reading": reading}
 
-def build_response(codes, text, size):
-    fields = _extract.extract(text)
+def _read_image(data: bytes):
+    """Older three-part form, kept for the tests and tools: codes, text, size."""
+    r = _read_image_full(data)
+    return r["codes"], r["reading"]["text"], r["size"]
+
+def build_response(codes, text, size, reading=None, records=None):
+    # With a full reading, batch and expiry come from the vote between passes; otherwise they are read from the text alone.
+    fields = {"batch": reading["batch"], "expiry": reading["expiry"]} if reading else _extract.extract(text)
     result = assess(codes[0] if codes else None, fields["batch"], fields["expiry"], _date.today(), text)
     from_code = _scan.parse_gs1(codes[0]) if codes else None
-    found, hit = _alerts.check(_alerts.load(), fields["batch"], text)
+    found, hit = _alerts.check(records if records is not None else _alerts.load(), fields["batch"], text)
     result["findings"] += found
     if hit:
         result["verdict"] = "warning_signs"
@@ -110,10 +112,11 @@ def build_response(codes, text, size):
         exp = _scan.expiry_date(from_code["expiry"]) if from_code["expiry"] else None
         from_code = {"gtin": from_code["gtin"], "batch": from_code["batch"], "expiry": exp and exp.isoformat()}
     return {"imageSize": size, "fromCode": from_code, "codes": codes[:3], "read": {"batch": fields["batch"], "expiry": fields["expiry"] and fields["expiry"].isoformat()},
-            "ocrText": text[:1500], "result": result}
+            "ocrText": text[:1500], "result": result,
+            "reading": {"model": _ocr_mod.model_in_use(), "passes": reading["passes"], "confidence": reading["conf"]} if reading else None}
 
 @app.post("/scan")
-async def scan(request: Request, x_engine_secret: str = Header("")):
+async def scan(request: Request, mode: str = Query("", pattern="^(auto|offline)?$"), x_engine_secret: str = Header("")):
     secret = os.environ.get("ENGINE_SECRET", "")
     if not secret or not hmac.compare_digest(x_engine_secret.encode(), secret.encode()):
         raise HTTPException(401)
@@ -126,7 +129,7 @@ async def scan(request: Request, x_engine_secret: str = Header("")):
         raise HTTPException(503, "busy")
     try:
         started = time.perf_counter()
-        codes, text, size = await run_in_threadpool(_read_image, bytes(data))
+        full = await run_in_threadpool(_read_image_full, bytes(data))
         read_ms = round((time.perf_counter() - started) * 1000)
     except ValueError as e:
         raise HTTPException(422, str(e))
@@ -134,7 +137,24 @@ async def scan(request: Request, x_engine_secret: str = Header("")):
         raise HTTPException(422, "the photo could not be read")
     finally:
         _busy.release()
-    return {**build_response(codes, text, size), "readMs": read_ms}
+    text = full["reading"]["text"]
+    chosen, why = _lookup.resolve(mode)               # "offline" means nothing outside this server is contacted
+    local = _alerts.load()
+    out = build_response(full["codes"], text, full["size"], full["reading"], records=_lookup.combined(local, chosen))
+    info = {"strengths": _medicine.strengths(text), "candidates": _medicine.candidates(text)}
+    ident, state = None, "not_needed"
+    if chosen == "auto" and info["candidates"]:      # only a short name string is sent, never the photo or the batch
+        try:
+            ident = await run_in_threadpool(_lookup.identify, info["candidates"]); state = "used" if ident else "no_match"
+        except _lookup.Unavailable:
+            state = "unavailable"
+    out["lookup"] = _lookup.describe(mode, chosen, why, local, info, ident, state)
+    extra = out["result"]["findings"]               # these lines are information only: they never change the verdict
+    if ident:
+        extra.append({"level": "info", "text": f"The product text looks like \"{ident['name']}\" in the US National Library of Medicine's drug-name list. This is reference information only and does not change the result."})
+    if out["lookup"]["mode"] == "offline_fallback":
+        extra.append({"level": "info", "text": "Online lookup was not available, so only the lists saved on this server were used."})
+    return {**out, "readMs": read_ms}
 
 
 # ---- AI explanation (text only: no photo leaves this service) ----
@@ -185,7 +205,7 @@ async def alerts_summary(x_engine_secret: str = Header("")):
     return {"records": len(recs), "latestMonth": max(months, default=None), "earliestMonth": min(months, default=None),
             "byAuthority": count(lambda r: r.get("authority", "CDSCO")), "byKind": count(lambda r: r["kind"]),
             "months": [{"month": m, "count": months[m]} for m in sorted(months, reverse=True)[:24]],
-            "loadedAt": loaded and _date.fromtimestamp(loaded).isoformat()}
+            "loadedAt": loaded and _date.fromtimestamp(loaded).isoformat(), "live": _lookup.live.snapshot()[1], "mode": _lookup.server_mode()}
 
 PAGE = 25
 
@@ -213,3 +233,12 @@ async def alerts_check(product: str = Query(..., min_length=2, max_length=200), 
     recs = _alerts.load()
     findings, hit = _alerts.check(recs, batch, product)
     return {"hit": hit, "findings": findings, "records": len(recs), "latestMonth": max((r["month"] for r in recs), default=None)}
+
+
+@app.post("/alerts/refresh")
+async def alerts_refresh(x_engine_secret: str = Header("")):
+    """Fetch the latest CDSCO months now (normally this happens in the background every few hours)."""
+    _secret_ok(x_engine_secret)
+    if _lookup.server_mode() == "offline":
+        raise HTTPException(409, "this server is set to offline")
+    return await run_in_threadpool(_lookup.live.refresh)
