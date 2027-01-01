@@ -2,11 +2,14 @@
 
 The helper can use any server that speaks the OpenAI-style chat API. Ollama does (checked in its documentation: /v1/chat/completions, with JSON mode). Nothing was run against a real local model when this was written, so measure first.
 
+Quick version: see docs/AI_SETUP.md (settings go in `services\research-engine\.env`). The steps below set the same things in the window instead.
+
+Ollama is the default and is tried first. If `ANTHROPIC_API_KEY` is set, Claude is the backup when Ollama fails, is too slow (`AI_TIMEOUT`, 90 s) or breaks a safety rule. Without a key, nothing is sent to Anthropic. The API waits up to 130 s, so keep `AI_TIMEOUT` at 90 or less.
+
 ## Try it (PowerShell, in services\research-engine)
 1. Install Ollama and download a model: `ollama pull <model>`. Look up the exact model name in the Ollama library; run `ollama list` to see what you have.
 2. Tell the Python service to use it:
 ```
-$env:AI_PROVIDER="openai_compatible"
 $env:AI_MODEL="<the name shown by ollama list>"
 python eval_assist.py          # measures it first
 python -m uvicorn main:app --port 8000
@@ -23,7 +26,7 @@ NVIDIA's Nemotron models are open-weight and NVIDIA states they are ready for co
 | | Local small model | Hosted large model |
 |---|---|---|
 | Cost per use | none, but you pay for hardware | per request |
-| Privacy | text stays on your machine | text goes to the provider |
+| Privacy | text stays on your machine (unless the Claude backup is set) | text goes to the provider |
 | Speed | depends on your computer; CPU-only can take many seconds | usually quick |
 | Following the rules (JSON, short plain bullets, no reassurance) | usually weaker: more answers rejected, so more users see the fixed fallback text | stronger |
 | Hindi and Marathi | often poor | better |

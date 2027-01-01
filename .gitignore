@@ -13,3 +13,12 @@ apps/web/dist/
 apps/web/public/tesseract/
 !.env.example
 !.dev.vars.example
+# local files that must never be committed
+.venv/
+* - Copy*
+services/research-engine/dataset*.csv
+services/research-engine/test.csv
+services/research-engine/eval_results.csv
+
+# downloaded answers from online lookups
+services/research-engine/data/cache/

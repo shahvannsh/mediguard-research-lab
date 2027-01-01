@@ -18,10 +18,13 @@ MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 CDSCO = "https://cdscoonline.gov.in/CDSCO/"
 RX = "https://rxnav.nlm.nih.gov/REST/"
 
+import safeguards
+
 class Unavailable(Exception):
     pass
 
 def server_mode():
+    if safeguards.switched_off("MEDIGUARD_ONLINE_LOOKUP"): return "offline"
     return "offline" if os.environ.get("MEDIGUARD_MODE", "auto").strip().lower() == "offline" else "auto"
 
 def resolve(requested):

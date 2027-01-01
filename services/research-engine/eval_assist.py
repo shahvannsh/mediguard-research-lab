@@ -1,9 +1,10 @@
 """Measures how well the configured AI model follows MediGuard's rules, on made-up scans. Use it to compare models before trusting one.
 
 Usage (PowerShell), for example a local model:
-    $env:AI_PROVIDER="openai_compatible"; $env:AI_MODEL="<model name from ollama list>"; python eval_assist.py
-or the default provider (needs ANTHROPIC_API_KEY):   python eval_assist.py
-It prints, per scenario, whether the answer passed the rules (a failed one would show the user only the fixed fallback text).
+    $env:AI_MODEL="<model name from ollama list>"; python eval_assist.py
+or Claude only (needs ANTHROPIC_API_KEY):   $env:AI_PROVIDER="anthropic"; python eval_assist.py
+By default it measures Ollama, and then Claude too if ANTHROPIC_API_KEY is set (that part costs money).
+It prints, per scenario, whether the answer passed the rules (a failed one is passed on to the next model, or shows the fixed fallback text).
 A pass means the rules were obeyed. It does NOT mean the advice is good: read the answers yourself and show them to a pharmacist."""
 import json, os, sys, time
 import assist
@@ -20,10 +21,12 @@ SCENARIOS = {  # fictional packs
 }
 
 def run_all(call=None):
+    if call is None:
+        call = assist.steps()[0][1]
     rows = []
     for name, s in SCENARIOS.items():
         seen = {}
-        def recording(system, user, _c=call or assist.default_call):
+        def recording(system, user, _c=call):
             seen["raw"] = _c(system, user); return seen["raw"]
         t = time.time()
         try:
@@ -32,21 +35,29 @@ def run_all(call=None):
         except Exception as e:  # run() hides model errors behind the fallback; show them here
             r, reason = assist.FALLBACK, f"{type(e).__name__}: {e}"
         if not r["ai"] and "raw" not in seen:
-            try: (call or assist.default_call)(assist.SYSTEM, assist.build_message([s], [], 1))
+            try: call(assist.SYSTEM, assist.build_message([s], [], 1))
             except Exception as e: reason = f"model call failed: {type(e).__name__}: {str(e)[:150]}"
         rows.append({"scenario": name, "seconds": round(time.time() - t, 1), "passed_rules": r["ai"], "reason": reason, "reply": (seen.get("raw") or "")[:200].replace("\n", " "),
                      "meaning": r["meaning"], "advice": r["advice"], "questions": len(r["questions"])})
     return rows
 
+def main():
+    chain = assist.steps()
+    if not chain:
+        sys.exit(f"No AI model can be used: {assist.problem() or 'MEDIGUARD_MODE=offline and the model is not on this computer.'}\n\nSee docs/AI_SETUP.md. Run this from the services\\research-engine folder.")
+    if len(chain) > 1:
+        print("Ollama is measured first, then Claude on its own. The Claude part costs money (5 requests).")
+    for name, call in chain:
+        model = os.environ.get("AI_MODEL") if name == "ollama" else assist.MODEL
+        print(f"\n===== {name}: {model} =====")
+        rows = run_all(call)
+        for r in rows:
+            print(f"\n[{r['scenario']}] {r['seconds']}s  {'PASSED the rules' if r['passed_rules'] else 'FAILED the rules or did not answer'}")
+            if not r["passed_rules"]:
+                print(f"  why: {r['reason']}\n  model said: {r['reply'] or '(nothing)'}")
+            for line in r["meaning"] + r["advice"]: print("  -", line)
+        ok = sum(r["passed_rules"] for r in rows)
+        print(f"\n{name}: {ok} of {len(rows)} scenarios passed the rules. Average {sum(r['seconds'] for r in rows) / len(rows):.1f}s.")
+
 if __name__ == "__main__":
-    if not assist.configured():
-        sys.exit(f"The AI is not set up: {assist.problem()}\n\nSee docs/AI_SETUP.md. Run this from the services\\research-engine folder.")
-    print(f"Provider: {assist.provider()}  Model: {os.environ.get('AI_MODEL') or assist.MODEL}")
-    rows = run_all()
-    for r in rows:
-        print(f"\n[{r['scenario']}] {r['seconds']}s  {'PASSED the rules' if r['passed_rules'] else 'FAILED: users would see the fallback text'}")
-        if not r["passed_rules"]:
-            print(f"  why: {r['reason']}\n  model said: {r['reply'] or '(nothing)'}")
-        for line in r["meaning"] + r["advice"]: print("  -", line)
-    ok = sum(r["passed_rules"] for r in rows)
-    print(f"\n{ok} of {len(rows)} scenarios passed the rules. Average {sum(r['seconds'] for r in rows) / len(rows):.1f}s.")
+    main()

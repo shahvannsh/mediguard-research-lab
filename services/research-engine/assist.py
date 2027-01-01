@@ -4,7 +4,8 @@ The rules in scan.py stay in charge. This layer can add concern (escalate) but c
 and any output claiming a medicine is genuine or safe is rejected and replaced by a fixed fallback.
 """
 import json, os, re
-import envfile
+from urllib.parse import urlparse
+import envfile, safeguards
 envfile.load()
 
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
@@ -14,7 +15,7 @@ BANNED = re.compile(r"\b(genuine|authentic|legitimate|looks? (original|real|legi
                     r"|safe to (use|take|consume|eat)|(fine|ok|okay) to (use|take|consume|eat)|(no|nothing) (need )?to worry|no cause for (concern|alarm)|harmless)\b", re.I)
 URGENT = "If anyone has already taken this medicine and feels unwell, get medical help now (in India, call 112 or go to the nearest hospital) and take the pack with you."
 FALLBACK = {"meaning": [], "issues": [], "advice": ["The AI explanation is not available. Follow the advice shown with the result, and ask a pharmacist before using this medicine."],
-            "questions": [], "escalate": False, "urgent_medical": False, "ai": False}
+            "questions": [], "escalate": False, "urgent_medical": False, "ai": False, "answeredBy": None}
 
 SYSTEM = """You help people interpret the result of a medicine-pack check done by software. You are not a pharmacist and cannot test a medicine.
 Rules you must follow:
@@ -83,7 +84,8 @@ def validate(raw, round_no):
 
 def anthropic_call(system, user):
     import anthropic
-    r = anthropic.Anthropic().messages.create(model=MODEL, max_tokens=900, system=system, messages=[{"role": "user", "content": user}])
+    # one try with a short limit: this may run after a slow local model, and the API stops waiting after 130 s
+    r = anthropic.Anthropic(timeout=30.0, max_retries=0).messages.create(model=MODEL, max_tokens=900, system=system, messages=[{"role": "user", "content": user}])
     return "".join(b.text for b in r.content if b.type == "text")
 
 def openai_compatible_call(system, user, post=None):
@@ -105,30 +107,59 @@ PROVIDERS = {"anthropic": "anthropic", "claude": "anthropic", "openai_compatible
              "ollama": "openai_compatible", "local": "openai_compatible", "lmstudio": "openai_compatible", "vllm": "openai_compatible"}
 
 def provider():
-    """The provider from AI_PROVIDER (default anthropic), or None when the value is not recognised."""
-    return PROVIDERS.get(os.environ.get("AI_PROVIDER", "anthropic").strip().lower())
+    """"openai_compatible" (Ollama first, then Claude: the default), "anthropic" (Claude only), or None when AI_PROVIDER is not recognised."""
+    value = os.environ.get("AI_PROVIDER", "").strip().lower()
+    return PROVIDERS.get(value) if value else "openai_compatible"
+
+def _local_is_on_this_computer():
+    return urlparse(os.environ.get("AI_BASE_URL") or "http://localhost:11434/v1").hostname in ("localhost", "127.0.0.1", "::1")
+
+def steps(offline=False):
+    """The models to try, in order, as (name shown to the user, function). Offline leaves out anything on another computer."""
+    if safeguards.switched_off("MEDIGUARD_AI"):
+        return []
+    p = provider()
+    offline = offline or os.environ.get("MEDIGUARD_MODE", "").strip().lower() == "offline"
+    out = []
+    if p == "openai_compatible" and os.environ.get("AI_MODEL") and (not offline or _local_is_on_this_computer()):
+        out.append(("ollama", openai_compatible_call))
+    if p and os.environ.get("ANTHROPIC_API_KEY") and not offline:
+        out.append(("claude", anthropic_call))
+    return out
 
 def configured():
-    """True when the chosen provider has what it needs."""
-    p = provider()
-    return bool(os.environ.get("AI_MODEL")) if p == "openai_compatible" else bool(os.environ.get("ANTHROPIC_API_KEY")) if p == "anthropic" else False
+    """True when at least one model has what it needs (whether or not it may be used offline)."""
+    p = None if safeguards.switched_off("MEDIGUARD_AI") else provider()
+    return bool(p) and bool((p == "openai_compatible" and os.environ.get("AI_MODEL")) or os.environ.get("ANTHROPIC_API_KEY"))
 
 def problem():
-    """Says in plain words what is missing, or an empty string when everything is set."""
+    """Says in plain words what is missing, or an empty string when something is set."""
+    if safeguards.switched_off("MEDIGUARD_AI"):
+        return "The AI helper is switched off (MEDIGUARD_AI=off)."
     p = provider()
     if p is None:
-        return f"AI_PROVIDER is {os.environ.get('AI_PROVIDER')!r}, which is not recognised. Use anthropic, or ollama (or openai_compatible) for a model on your computer."
-    if p == "openai_compatible" and not os.environ.get("AI_MODEL"):
-        return "AI_MODEL is not set. Set it to a name shown by `ollama list`."
-    if p == "anthropic" and not os.environ.get("ANTHROPIC_API_KEY"):
-        return "ANTHROPIC_API_KEY is not set. Put it in services/research-engine/.env, or choose a local model with AI_PROVIDER=ollama and AI_MODEL=..."
-    return ""
+        return f"AI_PROVIDER is {os.environ.get('AI_PROVIDER')!r}, which is not recognised. Use ollama (or leave it empty) for Ollama first, or anthropic for Claude only."
+    if configured():
+        return ""
+    if p == "anthropic":
+        return "ANTHROPIC_API_KEY is not set. Put it in services/research-engine/.env, or use Ollama: remove AI_PROVIDER and set AI_MODEL."
+    return "AI_MODEL is not set. Set it to a name shown by `ollama list` (or set ANTHROPIC_API_KEY to use Claude)."
 
-def default_call(system, user):
-    return (openai_compatible_call if provider() == "openai_compatible" else anthropic_call)(system, user)
+def add_urgent(result, answers):
+    """Emergency wording in the person's answers always adds the urgent advice, whatever the model said or if none answered."""
+    if not safeguards.emergency(answers) or result["urgent_medical"]:
+        return result
+    return {**result, "urgent_medical": True, "escalate": True, "advice": [URGENT, *result["advice"]]}
 
-def run(scans, answers, round_no, call=None):
-    try:
-        return validate((call or default_call)(SYSTEM, build_message(scans, answers, round_no)), round_no) or FALLBACK
-    except Exception:
-        return FALLBACK
+def run(scans, answers, round_no, call=None, offline=False, chain=None):
+    """Tries each model in turn and returns the first answer that obeys every rule, saying which one gave it."""
+    chain = chain if chain is not None else [(None, call)] if call else steps(offline)
+    message = build_message(*safeguards.scrub(scans, answers), round_no)
+    for name, ask in chain:
+        try:
+            answer = validate(ask(SYSTEM, message), round_no)
+        except Exception:
+            answer = None   # not running, too slow, refused: try the next one
+        if answer:
+            return add_urgent({**answer, "answeredBy": name}, answers)
+    return add_urgent(FALLBACK, answers)

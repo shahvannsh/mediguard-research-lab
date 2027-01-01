@@ -17,7 +17,7 @@ import { fileRoutes, objectKey, MAX_FILE, type Store, type Engine } from "./file
 export type Query = (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>;
 /** Runs fn in one transaction, as role app_user, scoped to userId. */
 export type WithUser = <T>(userId: string, fn: (q: Query) => Promise<T>) => Promise<T>;
-export type Deps = { key: JWTVerifyGetKey; issuer: string; withUser: WithUser; store: Store; engine?: Engine; scan?: (photo: ArrayBuffer) => Promise<Response>; assist?: (body: string) => Promise<Response>; alertSummary?: () => Promise<Response>; engineGet?: (path: string) => Promise<Response>; publicUrl?: string; researchEnabled?: boolean; allowedOrigin?: string; limits?: Partial<Record<"scan" | "assist" | "search", number>>; deleteUser?: DeleteUser; search?: SearchConfig; allow: (userId: string) => Promise<boolean> };
+export type Deps = { key: JWTVerifyGetKey; issuer: string; withUser: WithUser; store: Store; engine?: Engine; scan?: (photo: ArrayBuffer, mode: "auto" | "offline") => Promise<Response>; assist?: (body: string) => Promise<Response>; alertSummary?: () => Promise<Response>; engineGet?: (path: string) => Promise<Response>; publicUrl?: string; researchEnabled?: boolean; allowedOrigin?: string; limits?: Partial<Record<"scan" | "assist" | "search", number>>; deleteUser?: DeleteUser; search?: SearchConfig; allow: (userId: string) => Promise<boolean> };
 
 const uuid = z.string().uuid();
 const newProject = z.object({ title: z.string().trim().min(1).max(200) }).strict();
@@ -67,12 +67,15 @@ export function createApp({ key, issuer, withUser, allow, store, engine, search:
     // Scans are CPU-heavy, so they have their own rate-limit key.
     if (!(await allow(`scan:${c.get("userId")}`))) return c.json({ error: "too many requests" }, 429);
     if (!scan) return c.json({ error: "photo scanning is not configured" }, 503);
+    // "offline" asks the checker not to contact any outside service for this scan
+    const mode = z.enum(["auto", "offline"]).safeParse(c.req.query("mode") ?? "auto");
+    if (!mode.success) return c.json({ error: "invalid mode" }, 400);
     // Read the whole photo first (the size limit is 8 MB). Passing the live request stream on would leave it half-read
     // if the checker is unreachable, and that crashed the request instead of giving a clean error.
     const photo = await c.req.arrayBuffer();
     if (photo.byteLength === 0) return c.json({ error: "no photo" }, 400);
     // The daily count and the photo reading run side by side to save a database round trip of waiting.
-    const [allowed, r] = await Promise.all([spend(c.get("userId"), "scan"), scan(photo).catch(() => null)]);
+    const [allowed, r] = await Promise.all([spend(c.get("userId"), "scan"), scan(photo, mode.data).catch(() => null)]);
     if (!allowed) return c.json({ error: "too many requests" }, 429);
     if (r?.status === 503) return c.json({ error: "busy" }, 503);
     if (!r || (!r.ok && r.status !== 422)) return c.json({ error: "photo scanning is unavailable" }, 502);

@@ -3,7 +3,7 @@
 ## What the app actually does with data (facts from the code, as of this review)
 - **Account:** email address and password handled by Supabase. Session kept in the browser.
 - **Photos:** resized in the browser, sent to the checking service, processed in memory, not saved. Metadata such as location is dropped. The live camera view never leaves the device.
-- **Text from photos and answers to follow-up questions:** sent to the AI provider (Anthropic) only if the user presses the AI button. Photos are never sent to it.
+- **Text from photos and answers to follow-up questions:** used by the AI helper only if the user presses the AI button. It goes to the configured local model first, and to Anthropic if that fails and a key is set (never for an offline check). Photos are never sent to it.
 - **Usage counters:** per user, per day (scans, AI requests, searches).
 - **Audit log:** records project and file events with the user ID.
 - **Research tools (off in a public build):** projects, files, papers, experiments, manuscripts. Private to each user.

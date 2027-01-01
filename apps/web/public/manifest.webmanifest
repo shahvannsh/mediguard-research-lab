@@ -1,0 +1,27 @@
+{
+  "name": "MediGuard",
+  "short_name": "MediGuard",
+  "description": "Check medicine packs for warning signs. Photos are checked and not saved.",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#164f4b",
+  "background_color": "#f6f1e7",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

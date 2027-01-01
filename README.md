@@ -31,7 +31,7 @@ npm run dev -w apps/web
 ```
 5. Open http://localhost:5173.
 
-Optional: load alert data (`services/research-engine/data/README.md`), set an AI key or a local model (`docs/LOCAL_AI.md`).
+Optional: copy `services/research-engine/.env.example` to `.env` to keep the Python service's settings in one file (then `ENGINE_SECRET` need not be typed each time). Load alert data (`services/research-engine/data/README.md`). Turn on the AI helper: `docs/AI_SETUP.md`.
 
 ## Tests
 ```
@@ -41,10 +41,10 @@ python -m pytest services/research-engine                      # checker (from t
 PostgreSQL tests run when `TEST_DATABASE_URL` points to an empty disposable database (see `apps/api/test/postgres.test.ts`).
 
 ## Settings
-Every setting is listed with comments in `apps/web/.env.example` and `apps/api/.dev.vars.example`. Python service: `ENGINE_SECRET` (required), `ANTHROPIC_API_KEY` or `AI_PROVIDER`/`AI_MODEL` (AI helper), `SCAN_CONCURRENCY`, `AI_CONCURRENCY`, `MEDIGUARD_DEMO_ALERTS` (fictional test alerts only).
+Every setting is listed with comments in `apps/web/.env.example` and `apps/api/.dev.vars.example`. Python service: `ENGINE_SECRET` (required), `AI_MODEL` (Ollama, tried first) and/or `ANTHROPIC_API_KEY` (Claude, backup) for the AI helper, `SCAN_CONCURRENCY`, `AI_CONCURRENCY`, `MEDIGUARD_DEMO_ALERTS` (fictional test alerts only).
 
 ## Where to read next
-`PROGRESS.md` status and what is untested · `DECISIONS.md` choices · `deploy/` deployment, privacy outline, launch checklist · `docs/HARDENING.md`, `docs/MCP.md`, `docs/LOCAL_AI.md` · `HANDOFF.md`, `CLAUDE.md`, `README_FIRST.md` and the older plan files in `docs/` are the original research-platform brief, kept for history.
+`PROGRESS.md` status and what is untested · `DECISIONS.md` choices · `deploy/` deployment, privacy outline, launch checklist · `docs/HARDENING.md`, `docs/MCP.md`, `docs/LOCAL_AI.md`, `docs/OCR.md` (the photo reader) · `HANDOVER.md` (resume a session: regenerate with `python tools/make_handover.py`) · `HANDOFF.md`, `CLAUDE.md`, `README_FIRST.md` and the older plan files in `docs/` are the original research-platform brief, kept for history.
 
 ## Licences and data
 Third-party licences have not all been confirmed (see risk P10). The CDSCO bulk data is a third-party copy with no licence file and is not included in this repository.

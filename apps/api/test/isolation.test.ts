@@ -36,7 +36,7 @@ beforeAll(async () => {
   tokenC = await sign(C);
   tokenClient = await new SignJWT({ client_id: "11111111-aaaa-4aaa-8aaa-111111111111" }).setProtectedHeader({ alg: "ES256" }).setSubject(A)
     .setIssuer(issuer).setAudience("authenticated").setExpirationTime("5m").sign(keys.privateKey);
-  app = createApp({ key: async () => keys.publicKey, issuer, withUser, limits: { search: 2, scan: 1 }, engineGet: async (path) => path.startsWith("/alerts/check") ? Response.json({ hit: true, findings: [{ level: "warning", text: "This batch matches a fixture alert." }], records: 3, latestMonth: "2026-01" }) : Response.json({ path }), alertSummary: async () => Response.json({ records: 3, latestMonth: "2026-01", byAuthority: { CDSCO: 3 } }), scan: async (b) => { expect(b).toBeInstanceOf(ArrayBuffer); return Response.json({ stub: true }); }, assist: async (t) => Response.json({ echoed: t.length }), deleteUser: async (id) => { deleted.push(id); return true; }, search: { fetcher: (async (u: string) => u.includes("crossref") && u.includes("fixture")
+  app = createApp({ key: async () => keys.publicKey, issuer, withUser, limits: { search: 2, scan: 1 }, engineGet: async (path) => path.startsWith("/alerts/check") ? Response.json({ hit: true, findings: [{ level: "warning", text: "This batch matches a fixture alert." }], records: 3, latestMonth: "2026-01" }) : Response.json({ path }), alertSummary: async () => Response.json({ records: 3, latestMonth: "2026-01", byAuthority: { CDSCO: 3 } }), scan: async (b, mode) => { expect(b).toBeInstanceOf(ArrayBuffer); return Response.json({ stub: true, mode }); }, assist: async (t) => Response.json({ echoed: t.length }), deleteUser: async (id) => { deleted.push(id); return true; }, search: { fetcher: (async (u: string) => u.includes("crossref") && u.includes("fixture")
     ? Response.json({ message: { title: ["Synthetic fixture"], DOI: "10.0000/fixture" } })
     : new Response("", { status: 404 })) as unknown as typeof fetch }, allow: async () => !limited, store: {
     put: async (k, d) => objects.set(k, d), delete: async (k) => objects.delete(k),
@@ -168,7 +168,7 @@ test("manuscripts are private and never invent citations", async () => {
 
 test("scan requires sign-in, accepts a photo body and rejects oversized ones", async () => {
   const post = (body: BodyInit) => app.request("/scan", { method: "POST", headers: { authorization: `Bearer ${a}` }, body });
-  expect(await (await post(new Uint8Array(1000))).json()).toEqual({ stub: true });
+  expect(await (await post(new Uint8Array(1000))).json()).toEqual({ stub: true, mode: "auto" });
   expect((await post(new Uint8Array(8 * 1024 * 1024 + 1))).status).toBe(413);
 });
 
@@ -268,4 +268,14 @@ test("a checker that is down gives a clean 502, a busy one a clean 503, never a 
   expect(busy.status).toBe(503); expect(await busy.json()).toEqual({ error: "busy" });
   const empty = await build(async () => Response.json({})).request("/scan", { method: "POST", headers: { authorization: `Bearer ${tokenC}` }, body: new Uint8Array(0) });
   expect(empty.status).toBe(400);
+});
+
+test("the offline choice is passed to the checker, and anything else is refused", async () => {
+  const post = (query: string) => app.request(`/scan${query}`, { method: "POST", headers: { authorization: `Bearer ${tokenC}` }, body: new Uint8Array(50) });
+  const lim = createApp({ key: async () => pubKey, issuer, withUser, allow: async () => true, store: { put: async () => 0, get: async () => null, delete: async () => 0 }, scan: async (_b, mode) => Response.json({ mode }) });
+  const send = (q: string) => lim.request(`/scan${q}`, { method: "POST", headers: { authorization: `Bearer ${tokenC}` }, body: new Uint8Array(50) });
+  expect(await (await send("?mode=offline")).json()).toEqual({ mode: "offline" });
+  expect(await (await send("")).json()).toEqual({ mode: "auto" });
+  expect((await send("?mode=everything")).status).toBe(400);
+  void post;
 });

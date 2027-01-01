@@ -13,6 +13,7 @@
 | Speed (owner's laptop, real pack) | First scan 24 s because a second reader loaded mid-scan (fixed); later scans about 6 s; dashboard 1.2 to 2.8 s (database distance) | **Re-measure after the fix** |
 | Speed (here) | About 2 s per scan on a synthetic photo here | **Not measured on the owner's laptop** |
 | AI helper with a tiny local model (SmolLM) | 0 of 5 passed the rules, as the safety net intended | Tried for real; model unusable |
+| AI helper order (Ollama, then Claude) | Unit tests, and the real service over HTTP against a fake server standing in for both | **Never run against real Ollama or real Claude** |
 | AI helper rules (short bullets, no reassurance, escalate-only) | Tests with stand-in models | **Never run with a real model** (`eval_assist.py` is ready) |
 | Live camera and small text reader | Logic tests; reader tested in Node on a synthetic image | **Camera never tried in a browser** |
 | Photo preview, hints, guide pictures, landing page, dashboard, data page, help panel | Build and type check | **Not viewed in a browser by the developer**; owner saw the dashboard once |

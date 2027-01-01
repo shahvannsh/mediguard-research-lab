@@ -9,6 +9,8 @@
     "test": "vitest run",
     "predev": "node scripts/copy-ocr-assets.mjs",
     "prebuild": "node scripts/copy-ocr-assets.mjs",
+    "postbuild": "node scripts/check-no-mock.mjs",
+    "check:no-mock": "node scripts/check-no-mock.mjs",
     "lint": "oxlint --jsx-a11y-plugin -A jsx-a11y/prefer-tag-over-role src"
   },
   "devDependencies": {

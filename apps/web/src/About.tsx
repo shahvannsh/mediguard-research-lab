@@ -1,20 +1,39 @@
-/** Mission, vision and values. Draft wording: edit it to match your organisation's own statements. */
+import { useI18n } from "./i18n/context";
+
+/** Mission, vision and values laid out like an editorial manifesto (no bento boxes). */
 export function About() {
-  const card = "rounded-xl border border-(--line) bg-(--panel) p-6";
+  const { t } = useI18n();
+  const pillars = [
+    { key: "honest", num: "I.", title: t("about.honestTitle"), text: t("about.honestText") },
+    { key: "private", num: "II.", title: t("about.privateTitle"), text: t("about.privateText") },
+    { key: "evidence", num: "III.", title: t("about.evidenceTitle"), text: t("about.evidenceText") },
+  ];
+
   return (
     <section id="about" aria-labelledby="about-h" className="space-y-6">
-      <h2 id="about-h" className="text-2xl font-semibold" style={{ fontFamily: "Georgia, serif" }}>Our mission and vision</h2>
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className={card}><p className="text-sm font-semibold uppercase tracking-wide text-(--accent)">Mission</p>
-          <p className="mt-2 text-lg">To help people notice warning signs of counterfeit, substandard and expired medicines before they use them, and to point them to a pharmacist or the regulator whenever something looks wrong.</p></div>
-        <div className={card}><p className="text-sm font-semibold uppercase tracking-wide text-(--accent)">Vision</p>
-          <p className="mt-2 text-lg">A future where checking a medicine takes seconds, every pack can be compared with trusted records, and fake medicines have fewer places to hide.</p></div>
+      <div className="border-b border-(--line-strong) pb-2">
+        <h2 id="about-h" className="font-display text-2xl font-bold sm:text-3xl">
+          {t("about.title")}
+        </h2>
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {[["Honest", "We never tell you a medicine is genuine or safe. A photo cannot prove that. We tell you what we found and what we could not check."],
-          ["Private", "Photos are checked and not saved. The AI helper sees only the text read from your photos and your answers, never the photos."],
-          ["Evidence-based", "Alerts come from official regulators, such as CDSCO and WHO, and every match links to its source."]].map(([t, d]) =>
-          <div key={t} className={card}><h3 className="font-semibold">{t}</h3><p className="mt-1 text-(--muted)">{d}</p></div>)}
+      <div className="grid gap-6 md:grid-cols-2 md:gap-10">
+        <div className="space-y-2 border-l-2 border-(--accent) pl-4">
+          <p className="font-mono text-xs font-bold uppercase tracking-widest text-(--accent)">{t("about.missionLabel")}</p>
+          <p className="font-display text-lg leading-relaxed sm:text-xl">{t("about.missionText")}</p>
+        </div>
+        <div className="space-y-2 border-l-2 border-(--line-strong) pl-4">
+          <p className="font-mono text-xs font-bold uppercase tracking-widest text-(--muted)">{t("about.visionLabel")}</p>
+          <p className="font-display text-lg leading-relaxed sm:text-xl">{t("about.visionText")}</p>
+        </div>
+      </div>
+      <div className="grid gap-6 border-t border-(--line) pt-6 md:grid-cols-3 md:gap-0 md:divide-x md:divide-(--line)">
+        {pillars.map((p, idx) => (
+          <div key={p.key} className={`space-y-1.5 ${idx === 0 ? "md:pr-6" : idx === 1 ? "md:px-6" : "md:pl-6"}`}>
+            <p className="font-display text-lg font-bold text-(--accent)">{p.num}</p>
+            <h3 className="font-display text-xl font-bold">{p.title}</h3>
+            <p className="text-(--muted)">{p.text}</p>
+          </div>
+        ))}
       </div>
     </section>
   );

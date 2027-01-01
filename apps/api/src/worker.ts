@@ -16,10 +16,10 @@ export default {
     const sql = postgres(env.DATABASE_URL, { max: 1, prepare: false });
     try {
       return await createApp({ key: jwks, issuer, store: env.FILES,
-        scan: env.ENGINE_URL && env.ENGINE_SECRET ? (photo) =>
-          fetch(`${env.ENGINE_URL}/scan`, { method: "POST", body: photo, headers: { "x-engine-secret": env.ENGINE_SECRET! }, signal: AbortSignal.timeout(60_000) }) : undefined,
+        scan: env.ENGINE_URL && env.ENGINE_SECRET ? (photo, mode) =>
+          fetch(`${env.ENGINE_URL}/scan?mode=${mode}`, { method: "POST", body: photo, headers: { "x-engine-secret": env.ENGINE_SECRET! }, signal: AbortSignal.timeout(60_000) }) : undefined,
         assist: env.ENGINE_URL && env.ENGINE_SECRET ? (body) =>
-          fetch(`${env.ENGINE_URL}/assist`, { method: "POST", body, headers: { "x-engine-secret": env.ENGINE_SECRET!, "content-type": "application/json" }, signal: AbortSignal.timeout(60_000) }) : undefined,
+          fetch(`${env.ENGINE_URL}/assist`, { method: "POST", body, headers: { "x-engine-secret": env.ENGINE_SECRET!, "content-type": "application/json" }, signal: AbortSignal.timeout(130_000) }) : undefined,   // room for a slow local model (90 s), then Claude (30 s)
         alertSummary: env.ENGINE_URL && env.ENGINE_SECRET ? () =>
           fetch(`${env.ENGINE_URL}/alerts/summary`, { headers: { "x-engine-secret": env.ENGINE_SECRET! }, signal: AbortSignal.timeout(8000) }) : undefined,
         engineGet: env.ENGINE_URL && env.ENGINE_SECRET ? (path) =>

@@ -1,3 +1,7 @@
+import { Banner } from "./components/Banner";
+import { Button } from "./components/Button";
+import { Card } from "./components/Card";
+import { Field, Input } from "./components/Field";
 import { apiUrl } from "./api";
 import { Manuscript } from "./Manuscript";
 import { Experiments } from "./Experiments";
@@ -35,27 +39,33 @@ export function Projects({ token }: { token: string }) {
   }
 
   return (
-    <section className="mt-8 space-y-6">
+    <Card className="space-y-5">
       <h1>Your projects</h1>
-      <form onSubmit={create} className="flex flex-wrap items-end gap-3">
-        <label className="min-w-60 flex-1">Project title<input className="field" value={title} maxLength={200} required onChange={(e) => setTitle(e.target.value)} /></label>
-        <button className="btn" disabled={busy || !title.trim()}>Create project</button>
+      <form onSubmit={create} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <Field label="Project title" className="min-w-0 flex-1">
+          {(id) => <Input id={id} value={title} maxLength={200} required onChange={(e) => setTitle(e.target.value)} />}
+        </Field>
+        <Button type="submit" disabled={busy || !title.trim()}>Create project</Button>
       </form>
-      {error && <p role="alert" className="text-(--bad)">{error} <button className="link" onClick={load}>Reload</button></p>}
-      {!items ? !error && <p>Loading projects…</p>
-        : items.length === 0 ? <p>No projects yet. Create one above; only you can see it.</p>
-        : <ul className="divide-y divide-(--line) rounded-md border border-(--line) bg-(--panel)">
+      {error && (
+        <Banner tone="danger" role="alert">
+          {error} <Button variant="link" onClick={load}>Reload</Button>
+        </Banner>
+      )}
+      {!items ? !error && <p className="text-(--muted)">Loading projects…</p>
+        : items.length === 0 ? <p className="text-(--muted)">No projects yet. Create one above; only you can see it.</p>
+        : <ul className="divide-y divide-(--line) rounded-xl border border-(--line) bg-(--panel)">
           {items.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-3 p-4">
-            <button className="link break-all" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? "" : p.id)}>{p.title}</button>
+            <Button variant="link" className="break-all" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? "" : p.id)}>{p.title}</Button>
             {confirm === p.id
-              ? <span className="flex gap-4">
-                  <button className="link text-(--bad)" disabled={busy} onClick={() => run(() => api(`/${p.id}`, { method: "DELETE" }), "The project was not deleted.")}>Delete permanently</button>
-                  <button className="link" onClick={() => setConfirm("")}>Keep</button>
+              ? <span className="flex flex-wrap gap-3">
+                  <Button variant="danger" disabled={busy} onClick={() => run(() => api(`/${p.id}`, { method: "DELETE" }), "The project was not deleted.")}>Delete permanently</Button>
+                  <Button variant="secondary" onClick={() => setConfirm("")}>Keep</Button>
                 </span>
-              : <button className="link" onClick={() => setConfirm(p.id)}>Delete</button>}
+              : <Button variant="link" onClick={() => setConfirm(p.id)}>Delete</Button>}
             {open === p.id && <><Files project={p.id} token={token} /><Saved project={p.id} token={token} /><Experiments project={p.id} token={token} /><Manuscript project={p.id} token={token} /></>}
           </li>)}
         </ul>}
-    </section>
+    </Card>
   );
 }

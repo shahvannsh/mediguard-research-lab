@@ -172,6 +172,7 @@ class _Answer(BaseModel):
 class _Assist(BaseModel):
     scans: list[_Scan] = Field(min_length=1, max_length=3); answers: list[_Answer] = Field([], max_length=5)
     round: int = Field(1, ge=1, le=2)
+    offline: bool = False   # the person chose "Offline check only": do not send text to another computer
 
 _ai_busy = threading.BoundedSemaphore(int(os.environ.get("AI_CONCURRENCY", "2")))
 
@@ -180,12 +181,16 @@ async def assist_route(body: _Assist, x_engine_secret: str = Header("")):
     secret = os.environ.get("ENGINE_SECRET", "")
     if not secret or not hmac.compare_digest(x_engine_secret.encode(), secret.encode()):
         raise HTTPException(401)
+    answers = [a.model_dump() for a in body.answers]
+    urgent = _assist.safeguards.emergency(answers)   # the urgent advice must not depend on a model being available
     if not _assist.configured():
+        if urgent: return _assist.add_urgent(_assist.FALLBACK, answers)
         raise HTTPException(503, "AI help is not configured")
     if not _ai_busy.acquire(blocking=False):   # a small local model may handle only one or two requests at a time
+        if urgent: return _assist.add_urgent(_assist.FALLBACK, answers)
         raise HTTPException(503, "busy")
     try:
-        return await run_in_threadpool(_assist.run, [s.model_dump() for s in body.scans], [a.model_dump() for a in body.answers], body.round)
+        return await run_in_threadpool(_assist.run, [s.model_dump() for s in body.scans], answers, body.round, offline=body.offline)
     finally:
         _ai_busy.release()
 
