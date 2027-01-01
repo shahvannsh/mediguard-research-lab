@@ -1,13 +1,13 @@
 # MediGuard handover
 
-Generated 2026-12-31 by tools/make_handover.py. To resume after a session ends: start a new session, attach the project (or this file), and paste the block below.
+Generated 2027-01-01 by tools/make_handover.py. To resume after a session ends: start a new session, attach the project (or this file), and paste the block below.
 
 
 ## Paste this to resume
 
 ```
 You are continuing work on MediGuard, a web app that helps people notice warning signs on medicine packs (photo → batch, expiry, QR → compare with each other and with official regulator alert lists → plain-language result). Read the rest of this file first.
-Current phase: Phase 3 finished (AI helper: Ollama first, Claude second; code complete, never run with real models). Phase 4 finished (scan summary and copyable pharmacist text; not viewed in a browser). Phase 6 finished (safeguards). No planned phases left; next is real-world testing.
+Current phase: Phase 3 finished (AI helper: Ollama first, Claude second; code complete, never run with real models). Phase 4 finished (scan summary and copyable pharmacist text; not viewed in a browser). Phase 6 finished (safeguards). No planned phases left; photo repair (enhance.py) added, unmeasured on real packs. Next is real-world testing.
 Rules: never say a medicine is genuine, authentic, original, verified or safe; the AI helper may only add concern; do not reword safety text unless asked; never print or commit secrets; do not claim anything works unless you ran it, and say what you could not test.
 Work in small steps, run the tests after each step (commands below), and keep PROGRESS.md and docs/HANDOVER_NOTES.md up to date. Before finishing, run `python tools/make_handover.py` and give the owner the new HANDOVER.md.
 The owner uses Windows PowerShell and is not a developer: give exact commands, say which folder to run them in, and keep explanations short and plain.
@@ -17,7 +17,7 @@ The owner uses Windows PowerShell and is not a developer: give exact commands, s
 ## Notes from the owner and previous sessions
 
 ## Current phase
-Phase 3 finished (AI helper: Ollama first, Claude second; code complete, never run with real models). Phase 4 finished (scan summary and copyable pharmacist text; not viewed in a browser). Phase 6 finished (safeguards). No planned phases left; next is real-world testing.
+Phase 3 finished (AI helper: Ollama first, Claude second; code complete, never run with real models). Phase 4 finished (scan summary and copyable pharmacist text; not viewed in a browser). Phase 6 finished (safeguards). No planned phases left; photo repair (enhance.py) added, unmeasured on real packs. Next is real-world testing.
 
 ## The plan, in phases (set by the owner on 24 December 2026)
 0. **Intake.** Merge the Antigravity front end onto the latest back end and verify it. DONE.
@@ -99,16 +99,11 @@ Checker (Python): GET /alerts/check, GET /alerts/search, GET /alerts/summary, PO
 
 ## Tests found
 
-About 89 Python tests, 29 API tests, 24 web tests (counted from the files; run them for real results).
+About 95 Python tests, 29 API tests, 24 web tests (counted from the files; run them for real results).
 
 
 ## Recent progress (last 30 lines of PROGRESS.md)
 
-- [x] Hardening (partly): DB-enforced quotas (migration 009) and daily caps scan 30 / AI 20 / search 100 (migration 010), security headers, limited-DB-login recipe (tested locally), Turnstile widget (UNTESTED, needs keys). See docs/HARDENING.md for what is still open. Run migrations 009 and 010 in Supabase.
-- [x] More datasets: WHO alert DRAFT (8 rows, all need review), fictional demo alerts (env flag only), handmade synthetic label set + generator. Reader got 9/9 synthetic cases right in a clean font: this proves the pipeline, NOT real-world accuracy. Alert messages now name the authority (CDSCO/WHO). Importer accepts who.int sources.
-- [x] Scan screen: photo preview with rough quality hints (size, dark, glare, blur) and a "which photos work" guide. Hint thresholds are guesses, tested only on synthetic pixel arrays; screen not tried in a browser.
-- [x] Branding: MediGuard shield+capsule logo (apps/web/public/favicon.svg, src/Logo.tsx), slim header (bordered banner removed), teal-to-green gradient theme in light and dark. Not viewed in a browser; contrast not formally checked.
-- [x] Website: landing page (hero, how it works, mission and vision, can/cannot), signed-in dashboard (real usage counters + alert-data coverage), nav (Dashboard, Check, Research tools, About, Account), footer disclaimer. Typecheck/build pass; NOT viewed in a browser (none available here). Mission/vision are DRAFT wording for the owner to edit.
 - [x] CDSCO bulk converter (import_cdsco_jsonl.py), tested on real third-party data; data not shipped (no license). who_alerts_REVIEW.csv is only an 8-row citation draft, not a dataset.
 - [x] Real-pack finding: labels printed AFTER values defeated label-based reading. Added: batch/expiry from the code are confirmed against the printed text (4+ char batch), and the screen shows what the code itself says. Regression tests use invented values in the same layout.
 - [x] Speed: models load at start-up; quick 1280 px read first, slower 2000 px read only if nothing was found; scan counting runs alongside the read; one fewer DB round trip per request; timing shown under "What the app read". Guide banner now has illustrated example photos (fictional pack, tools/make_guide_images.py). Measured here: about 2 s per scan on a synthetic phone-sized photo; the real laptop is untested.
@@ -134,6 +129,11 @@ About 89 Python tests, 29 API tests, 24 web tests (counted from the files; run t
 - [x] PHASE 3 (30 Dec): AI helper tries Ollama, then Claude (only with a key) if Ollama fails or breaks a rule; same rules for both; screen shows which answered; offline checks never use Claude; API wait raised 60 s to 130 s (Claude limit 30 s, no retries); eval_assist.py measures each model separately. 111 Python + 26 API (3 skipped) + 25 web tests, typecheck, lint, build pass; fallback checked over HTTP with a fake server. NOT run with real Ollama or Claude; scan screen not viewed in a browser.
 - [x] PHASE 4 (31 Dec): after a scan, a "Summary for a pharmacist" box shows what was read (with reading score), compared, found, not checked, sources, AI concern and advice; Copy and Share use it; no photo or raw photo text in it. New file apps/web/src/summary.ts. 29 web tests, typecheck, lint, build pass. NOT viewed in a browser or tried on a phone.
 - [x] PHASE 6 (31 Dec): safeguards.py: emergency wording in answers adds the existing urgent advice even with no AI; recognisable personal details removed before any AI (not unlabelled names); test blocks claim words in user text; MEDIGUARD_AI=off and MEDIGUARD_ONLINE_LOOKUP=off. 119 Python, 26 API (3 skipped), 29 web tests, typecheck, lint, build pass. English only. NOT tried in a browser or with real models.
+
+- [x] Photo repair (1 Jan): enhance.py (uneven light, small/noisy, tilt) used only when a field was not read; never replaces a reading; OCR_ENHANCE=off disables. Damaged synthetic labels: blur improved 4/8 to 5/8 (slower, 4.8 s to 7.6 s), other kinds already 8/8. NOT measured on real packs. Does not affect QR decoding.
+- [x] Deblurring (1 Jan): Wiener deconvolution for blurry photos only. Synthetic blur radius 5: 4/8 to 8/8 fields; radius 7 still 0/8; blur plus noise 1/8 to 4/8, with 1 wrong value both before and after. Median, gamma and adaptive threshold gave no gain and were not added. NOT measured on real photos.
+- [x] Neural QR reader (1 Jan): codes.py uses WeChat QR networks (Apache 2.0, models/wechat_qrcode) only when zxing finds nothing. Needs OpenCV 4 contrib via requirements-ml.txt (see its comments); skipped without it. Synthetic faint QR 9/20 (zxing) vs 20/20; noisy 20/20 vs 18/20. 124 Python tests pass in a fresh environment. Not tried on Windows or real packs. Linear barcodes unchanged.
+- [x] Dataset tool (1 Jan): expdate.py downloads ExpDate Products-Real (gdown, checksum) and scores expiry month/year. Tested with a stand-in only; the real download has NOT been run.
 
 
 ## What has been verified

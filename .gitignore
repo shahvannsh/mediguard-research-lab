@@ -22,3 +22,6 @@ services/research-engine/eval_results.csv
 
 # downloaded answers from online lookups
 services/research-engine/data/cache/
+
+# downloaded image datasets
+services/research-engine/datasets/

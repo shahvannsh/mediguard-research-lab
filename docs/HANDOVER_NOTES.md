@@ -1,7 +1,7 @@
 # Handover notes (edit by hand; the generator copies this into HANDOVER.md)
 
 ## Current phase
-Phase 3 finished (AI helper: Ollama first, Claude second; code complete, never run with real models). Phase 4 finished (scan summary and copyable pharmacist text; not viewed in a browser). Phase 6 finished (safeguards). No planned phases left; next is real-world testing.
+Phase 3 finished (AI helper: Ollama first, Claude second; code complete, never run with real models). Phase 4 finished (scan summary and copyable pharmacist text; not viewed in a browser). Phase 6 finished (safeguards). No planned phases left; photo repair (enhance.py) added, unmeasured on real packs. Next is real-world testing.
 
 ## The plan, in phases (set by the owner on 24 December 2026)
 0. **Intake.** Merge the Antigravity front end onto the latest back end and verify it. DONE.

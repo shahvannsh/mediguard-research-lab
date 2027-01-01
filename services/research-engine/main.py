@@ -70,9 +70,10 @@ app.router.on_startup.append(lambda: threading.Thread(target=_warm_up, daemon=Tr
 # in the background, keep the latest CDSCO months up to date (does nothing when the server is set to offline)
 app.router.on_startup.append(lambda: threading.Thread(target=_lookup.refresh_loop, daemon=True).start())
 
+import codes as _codes
+
 def _read_image_full(data: bytes):
     """Opens the photo, reads any QR or barcode, then reads the text. Returns everything the scan needs."""
-    import zxingcpp
     try:  # only these three decoders may run; TIFF, GIF, PDF and the rest are refused before any decoding starts
         img = Image.open(io.BytesIO(data), formats=["JPEG", "PNG", "WEBP"])
     except UnidentifiedImageError:
@@ -83,7 +84,7 @@ def _read_image_full(data: bytes):
     if max(size) < 1200:  # small photos read badly; enlarging helps a little
         img = img.resize((img.width * 2, img.height * 2), Image.LANCZOS)
     img.thumbnail((2000, 2000))
-    codes = [b.text for b in zxingcpp.read_barcodes(img) if b.text]
+    codes = _codes.read(img)
     coded = _scan.parse_gs1(codes[0]) if codes else None
     enough = (lambda t: _scan.batch_in_text(coded["batch"], t)) if coded and coded["batch"] else None
     reading = _ocr_mod.read(img, "vote", enough=enough)

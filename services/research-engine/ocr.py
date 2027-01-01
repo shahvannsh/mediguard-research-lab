@@ -6,6 +6,7 @@ import os, re
 from collections import Counter, defaultdict
 import numpy as np
 import extract as _extract
+import enhance as _enhance
 
 _engine_cache = {}
 
@@ -103,5 +104,19 @@ def read(img, strategy="vote", enough=None, max_passes=None):
             readings.append(run_pass(VARIANTS[name](q))); used.append(name); v = vote(readings)
     if not (done(v) or (enough and enough(union_text(readings)))) and len(readings) < max_passes:          # last resort: the larger photo with the rotation check
         readings.append(run_pass(np.array(img), use_cls=True)); used.append("large"); v = vote(readings)
+    # Repairs, only for a field no reading has seen at all. They can fill a gap; they never change or settle an earlier reading.
+    if strategy == "vote" and os.environ.get("OCR_ENHANCE", "on").strip().lower() != "off":
+        seen = [fields_of(lines) for lines in readings]
+        missing = [k for k in ("batch", "expiry") if not any(f[k] for f in seen)]
+        extra = []
+        for name, repair in _enhance.REPAIRS.items():
+            if not missing or (enough and enough(union_text(readings + extra))): break
+            fixed = repair(np.array(img))
+            if fixed is None: continue
+            extra.append(run_pass(fixed)); used.append(name)
+            found = vote(extra)
+            for k in [k for k in missing if found[k][0]]:
+                v[k] = found[k]; missing.remove(k)
+        readings += extra
     text = union_text(readings)
     return {"text": text, "batch": v["batch"][0], "expiry": v["expiry"][0], "conf": {"batch": v["batch"][1], "expiry": v["expiry"][1]}, "votes": {"batch": v["batch"][2], "expiry": v["expiry"][2]}, "passes": used}

@@ -1,0 +1,4 @@
+# Neural QR reader. Install AFTER requirements.txt, with these two commands in this order:
+#   python -m pip install --force-reinstall --no-deps opencv-python==4.11.0.86 opencv-python-headless==4.11.0.86
+#   python -m pip install --force-reinstall --no-deps -r requirements-ml.txt
+opencv-contrib-python==4.11.0.86
